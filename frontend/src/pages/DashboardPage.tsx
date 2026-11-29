@@ -460,7 +460,65 @@ export default function DashboardPage() {
 
       {!loading && summary && (
         <>
-          <section className="mt-7">
+          <section
+            className="dashboard-hero relative isolate mb-7 overflow-hidden rounded-[30px] border border-border/80 px-6 py-7 shadow-2xl shadow-black/20 sm:px-9 sm:py-9 xl:px-11"
+            onPointerMove={(event) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              const x = ((event.clientX - bounds.left) / bounds.width) * 100;
+              const y = ((event.clientY - bounds.top) / bounds.height) * 100;
+              event.currentTarget.style.setProperty("--pointer-x", `${x}%`);
+              event.currentTarget.style.setProperty("--pointer-y", `${y}%`);
+            }}
+            onPointerLeave={(event) => {
+              event.currentTarget.style.setProperty("--pointer-x", "76%");
+              event.currentTarget.style.setProperty("--pointer-y", "45%");
+            }}
+          >
+            <div className="dashboard-grid pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
+            <div className="dashboard-aura dashboard-aura-primary pointer-events-none absolute -right-24 -top-36 size-[28rem] rounded-full blur-3xl" aria-hidden="true" />
+            <div className="dashboard-aura dashboard-aura-secondary pointer-events-none absolute -bottom-52 right-[18%] size-[24rem] rounded-full blur-3xl" aria-hidden="true" />
+            <div className="relative grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="max-w-2xl">
+                <div className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-background/55 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-accent backdrop-blur">
+                  <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-accent" /></span>
+                  Your financial signal
+                </div>
+                <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight text-text sm:text-5xl xl:text-[3.5rem]">
+                  Make your money <span className="dashboard-gradient-text">move with you.</span>
+                </h1>
+                <p className="mt-4 max-w-xl text-sm leading-6 text-muted sm:text-base">
+                  See the shape of your spending, follow your income, and make your next move with confidence.
+                </p>
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <Link to="/transactions?new=1" className="dashboard-hero-action group inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-background shadow-lg shadow-primary/20 transition-transform hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-primary/30">
+                    <span className="flex size-6 items-center justify-center rounded-lg bg-background/15" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M3 16.5h14M4.5 14V9.5m5 4.5V5.5m5 8.5V8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/><path d="m4.5 7 4.2-3 3.4 2.1 3.4-2.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+                    Add transaction
+                    <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 transition-transform group-hover:translate-x-1"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  </Link>
+                  <span className="inline-flex items-center gap-2 rounded-xl border border-border/80 bg-background/45 px-4 py-3 text-xs font-semibold text-muted backdrop-blur">
+                    <span className="size-2 rounded-full bg-chart-3 shadow-[0_0_12px_var(--color-chart-3)]" aria-hidden="true" />
+                    Viewing {periodLabel}
+                  </span>
+                </div>
+              </div>
+
+              <div className="dashboard-orbit relative mx-auto hidden size-[250px] items-center justify-center lg:flex" aria-hidden="true">
+                <span className="dashboard-orbit-ring dashboard-orbit-ring-one absolute inset-1 rounded-full border border-accent/35" />
+                <span className="dashboard-orbit-ring dashboard-orbit-ring-two absolute inset-7 rounded-full border border-primary/30" />
+                <span className="dashboard-orbit-ring dashboard-orbit-ring-three absolute inset-[3.25rem] rounded-full border border-chart-3/30" />
+                <span className="dashboard-orbit-dot dashboard-orbit-dot-one absolute left-8 top-10 size-3 rounded-full bg-primary shadow-[0_0_22px_var(--color-primary)]" />
+                <span className="dashboard-orbit-dot dashboard-orbit-dot-two absolute bottom-9 right-9 size-2.5 rounded-full bg-chart-3 shadow-[0_0_18px_var(--color-chart-3)]" />
+                <span className="dashboard-orbit-dot dashboard-orbit-dot-three absolute right-6 top-1/2 size-2 rounded-full bg-accent shadow-[0_0_16px_var(--color-accent)]" />
+                <div className="dashboard-orbit-core relative flex size-28 flex-col items-center justify-center rounded-[2rem] border border-white/15 bg-background/65 text-center shadow-2xl shadow-accent/15 backdrop-blur-xl">
+                  <svg viewBox="0 0 36 36" className="size-8 text-accent" fill="none"><path d="M4 23.5 11 17l5 3.5L28 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M22.5 9H28v5.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Cashflow</span>
+                  <span className="text-xs font-bold text-text">in motion</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-sm font-semibold text-text">All-time totals</h2>
               <span className="text-xs text-muted">Across all recorded activity</span>
@@ -489,7 +547,7 @@ export default function DashboardPage() {
             </div>
           </section>
 
-          <section className="mt-9">
+          <section className={`relative mt-9 ${periodMenuOpen ? "z-[90]" : "z-10"}`}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
               <div className="inline-flex flex-wrap rounded-xl border border-border bg-surface p-1">
                 {(["yearly", "monthly", "weekly", "daily"] as const).map((mode) => (
@@ -508,29 +566,29 @@ export default function DashboardPage() {
               <div className="flex items-center gap-1.5">
                 {(overviewMode === "weekly" || overviewMode === "daily") && <button type="button" aria-label={overviewMode === "weekly" ? "Previous week" : "Previous day"} onClick={() => { if (overviewMode === "weekly") setWeekStart((value) => shiftWeek(value, -1)); else setSelectedDate((value) => shiftDate(value, -1)); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-accent/60 hover:text-accent">‹</button>}
                 {(overviewMode === "yearly" || overviewMode === "monthly") && (
-                  <div className="group relative" onMouseEnter={() => setPeriodMenuOpen(true)} onMouseLeave={() => setPeriodMenuOpen(false)}>
+                  <div className={`group relative ${periodMenuOpen ? "z-[100]" : "z-10"}`} onMouseEnter={() => setPeriodMenuOpen(true)} onMouseLeave={() => setPeriodMenuOpen(false)}>
                     <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => setPeriodMenuOpen((open) => !open)} className="flex min-w-32 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
                       {overviewMode === "yearly" ? reportYear : fullMonthNames[selectedMonth]}
                       <span className={`text-muted transition-transform ${periodMenuOpen ? "rotate-180" : ""}`}>⌄</span>
                     </button>
-                    {periodMenuOpen && <div role="listbox" aria-label={overviewMode === "yearly" ? "Choose year" : "Choose month"} className="themed-scrollbar absolute right-0 top-full z-30 grid max-h-72 min-w-40 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
+                    {periodMenuOpen && <div role="listbox" aria-label={overviewMode === "yearly" ? "Choose year" : "Choose month"} className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-40 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
                       {overviewMode === "yearly"
                         ? reportYears.map((year) => <button key={year} type="button" role="option" aria-selected={reportYear === year} onClick={() => { setSelectedYear(year); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${reportYear === year ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>{year}</button>)
                         : fullMonthNames.map((month, index) => <button key={month} type="button" role="option" aria-selected={selectedMonth === index} onClick={() => { setSelectedMonth(index); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${selectedMonth === index ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>{month}</button>)}
                     </div>}
                   </div>
                 )}
-                {(overviewMode === "weekly" || overviewMode === "daily") && <div className="group relative" onMouseLeave={() => setPeriodMenuOpen(false)}>
+                {(overviewMode === "weekly" || overviewMode === "daily") && <div className={`group relative ${periodMenuOpen ? "z-[100]" : "z-10"}`} onMouseLeave={() => setPeriodMenuOpen(false)}>
                   <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => { if (overviewMode === "daily" && !periodMenuOpen) setCalendarMonth(new Date(`${selectedDate}T12:00:00`)); setPeriodMenuOpen((open) => !open); }} className="flex min-w-48 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
                     {overviewMode === "weekly" ? weekRangeLabel : selectedDateLabel}
                     <span className={`shrink-0 text-muted transition-transform ${periodMenuOpen ? "rotate-180" : ""}`}>⌄</span>
                   </button>
                   {periodMenuOpen && (overviewMode === "weekly" ? (
-                    <div role="listbox" aria-label="Choose a week" className="themed-scrollbar absolute right-0 top-full z-30 grid max-h-72 min-w-56 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
+                    <div role="listbox" aria-label="Choose a week" className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-56 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
                       {weekOptions.map((start) => <button key={start} type="button" role="option" aria-selected={weekStart === start} onClick={() => { setWeekStart(start); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${weekStart === start ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>Week of {formatWeekRange(start)}</button>)}
                     </div>
                   ) : (
-                    <div className="absolute right-0 top-full z-30 w-[19rem] rounded-2xl border border-border bg-surface p-4 shadow-2xl shadow-black/30">
+                    <div className="absolute right-0 top-full z-[110] w-[19rem] rounded-2xl border border-border bg-surface p-4 shadow-2xl shadow-black/30">
                       <div className="mb-4 flex items-center justify-between">
                         <button type="button" aria-label="Previous calendar month" onClick={() => setCalendarMonth((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition hover:border-accent/60 hover:bg-accent/10 hover:text-accent">‹</button>
                         <p className="text-sm font-bold text-text">{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(calendarMonth)}</p>
@@ -597,7 +655,7 @@ export default function DashboardPage() {
           </section>
 
           <section className="mt-8 grid gap-5 lg:grid-cols-[1.3fr_0.9fr]">
-            <article className="rounded-[26px] border border-border/60 bg-surface/80 p-5 shadow-lg shadow-black/10 sm:p-6">
+            <article className="dashboard-visual-card rounded-[26px] border border-border/60 bg-surface/80 p-5 shadow-lg shadow-black/10 sm:p-6">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-text">
@@ -638,7 +696,7 @@ export default function DashboardPage() {
                       <div key={item.label} className="flex min-w-0 flex-col items-center justify-end gap-3">
                         <span className="text-center text-sm font-bold text-text">{formatAmount(item.amount)}</span>
                         <div className="flex h-[165px] w-full max-w-32 items-end justify-center border-b border-border/70">
-                          <div className="w-2/3 rounded-t-xl transition-all duration-500" style={{ height: `${barHeight}px`, backgroundColor: item.color, boxShadow: `0 0 22px color-mix(in srgb, ${item.color} 30%, transparent)` }} />
+                          <div className="w-2/3 rounded-t-xl transition-[height] duration-500" style={{ height: `${barHeight}px`, backgroundColor: item.color, boxShadow: `0 0 22px color-mix(in srgb, ${item.color} 30%, transparent)` }} />
                         </div>
                         <span className="text-xs font-semibold text-muted">{item.label}</span>
                       </div>
@@ -651,8 +709,8 @@ export default function DashboardPage() {
                   {[42, 86, 130, 175, 220].map((y, index) => <g key={y}><line x1="42" x2="596" y1={y} y2={y} stroke="var(--color-border)" strokeOpacity=".62" strokeDasharray="3 5"/><text x="4" y={y + 4} fill="var(--color-muted)" fontSize="10">{formatAmount((chartScaleMax / 4) * (4 - index))}</text></g>)}
                   {chartZoom > 1 && <text x="596" y="32" textAnchor="end" fill="var(--color-muted)" fontSize="9">Zoomed in · larger values may be outside the chart</text>}
                   {!hasOverviewData && <text x="320" y="132" textAnchor="middle" fill="var(--color-muted)" fontSize="13">No transaction data for {periodLabel}</text>}
-                  <path d={chartPath("income")} fill="none" stroke="var(--color-accent)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 7px var(--color-accent))" : undefined, transition: "filter 160ms ease" }} />
-                  <path d={chartPath("expenses")} fill="none" stroke="var(--color-primary)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 7px var(--color-primary))" : undefined, transition: "filter 160ms ease" }} />
+                  <path className="dashboard-chart-line dashboard-chart-line-income" d={chartPath("income")} fill="none" stroke="var(--color-accent)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-accent))" : undefined, transition: "filter 160ms ease" }} />
+                  <path className="dashboard-chart-line dashboard-chart-line-expense" d={chartPath("expenses")} fill="none" stroke="var(--color-primary)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-primary))" : undefined, transition: "filter 160ms ease" }} />
                   {chartReport.map((point, index) => {
                     const x = chartX(index);
                     const incomeY = chartY(point.income);
@@ -660,10 +718,10 @@ export default function DashboardPage() {
                     const isHovered = hoveredPointKey === point.key;
                     const showAxisLabel = overviewMode !== "monthly" || index === 0 || (index + 1) % 5 === 0 || index === chartReport.length - 1;
                     return <g key={point.key}>
-                      <rect x={x - Math.max(8, chartGap / 2)} y="35" width={Math.max(16, chartGap)} height="190" fill="transparent" onMouseEnter={() => setHoveredPointKey(point.key)} onMouseLeave={() => setHoveredPointKey(null)} onFocus={() => setHoveredPointKey(point.key)} onBlur={() => setHoveredPointKey(null)} tabIndex={0} role="button" aria-label={`${point.label}: income ${formatAmount(point.income)}, expenses ${formatAmount(point.expenses)}`} className="cursor-crosshair outline-none" />
+                    <rect x={x - Math.max(8, chartGap / 2)} y="35" width={Math.max(16, chartGap)} height="190" fill="transparent" onMouseEnter={() => setHoveredPointKey(point.key)} onMouseLeave={() => setHoveredPointKey(null)} onFocus={() => setHoveredPointKey(point.key)} onBlur={() => setHoveredPointKey(null)} tabIndex={0} role="img" aria-label={`${point.label}: income ${formatAmount(point.income)}, expenses ${formatAmount(point.expenses)}`} className="cursor-crosshair" />
                       {isHovered && <line x1={x} x2={x} y1="38" y2="225" stroke="var(--color-muted)" strokeOpacity=".35" strokeDasharray="3 4" pointerEvents="none" />}
-                      <circle cx={x} cy={incomeY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-accent))" : undefined, transition: "all 160ms ease" }} />
-                      <circle cx={x} cy={expenseY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-primary)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-primary))" : undefined, transition: "all 160ms ease" }} />
+                      <circle cx={x} cy={incomeY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-accent))" : undefined, transition: "filter 160ms ease" }} />
+                      <circle cx={x} cy={expenseY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-primary)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-primary))" : undefined, transition: "filter 160ms ease" }} />
                       {showAxisLabel && <text x={x} y="250" textAnchor="middle" fill={isHovered ? "var(--color-text)" : "var(--color-muted)"} fontSize="10" pointerEvents="none">{point.label}</text>}
                     </g>;
                   })}
@@ -678,7 +736,7 @@ export default function DashboardPage() {
               )}
             </article>
 
-            <article className="rounded-[26px] border border-border/60 bg-surface/80 p-5 shadow-lg shadow-black/10 sm:p-6">
+            <article className="dashboard-visual-card rounded-[26px] border border-border/60 bg-surface/80 p-5 shadow-lg shadow-black/10 sm:p-6">
               <h2 className="text-lg font-semibold text-text">
                 Expenses by Category
               </h2>
@@ -720,9 +778,16 @@ export default function DashboardPage() {
                             onMouseEnter={() => setHoveredCategoryName(segment.name)}
                             onFocus={() => setHoveredCategoryName(segment.name)}
                             onBlur={() => setHoveredCategoryName(null)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setHoveredCategoryName(active ? null : segment.name);
+                              }
+                            }}
                             tabIndex={0}
                             role="button"
                             aria-label={`${segment.name}: ${formatAmount(segment.amount)}`}
+                            className="dashboard-donut-slice"
                             style={{ filter: active ? "url(#category-neon-glow)" : undefined, cursor: "pointer", transition: "transform 180ms ease, filter 180ms ease" }}
                           >
                             <title>{`${segment.name}: ${formatAmount(segment.amount)}`}</title>
@@ -731,10 +796,10 @@ export default function DashboardPage() {
                       })}
                     </svg>
                     <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-center">
-                      <div className="flex size-[92px] flex-col items-center justify-center rounded-[28px] border border-white/35 bg-background/70 px-1 shadow-lg shadow-black/20 backdrop-blur-md">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">Total spent</p>
+                      <div className="donut-center flex size-[92px] flex-col items-center justify-center rounded-[28px] border border-white/35 bg-background/70 px-1 shadow-lg shadow-black/20 backdrop-blur-md">
+                        <p className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">{hoveredCategoryName ?? "Total spent"}</p>
                         <p className="mt-1 text-xs font-extrabold leading-tight text-text">
-                          {formatAmount(totalCategoryExpenses)}
+                          {formatAmount(expenseCategories.find((category) => category.name === hoveredCategoryName)?.amount ?? totalCategoryExpenses)}
                         </p>
                       </div>
                     </div>
@@ -752,7 +817,7 @@ export default function DashboardPage() {
                                 style={{ backgroundColor: category.color, boxShadow: active ? `0 0 12px ${category.color}` : undefined }}
                               />
                               <span
-                                className="truncate font-semibold transition-all duration-150"
+                                className="truncate font-semibold transition-colors duration-150"
                                 style={{
                                   color: active ? category.color : "var(--color-text)",
                                   textShadow: active ? `0 0 12px color-mix(in srgb, ${category.color} 58%, transparent)` : undefined,
@@ -768,7 +833,7 @@ export default function DashboardPage() {
 
                           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-background">
                             <div
-                              className="h-full rounded-full transition-all duration-500"
+                              className="h-full rounded-full transition-[width] duration-500"
                               style={{
                                 width: `${totalCategoryExpenses > 0 ? (category.amount / totalCategoryExpenses) * 100 : 0}%`,
                                 backgroundColor: category.color,

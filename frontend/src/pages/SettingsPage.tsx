@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import PageLayout from "../components/PageLayout";
 import { applyTheme, getSavedTheme, type ColorTheme } from "../lib/preferences";
+import { getDailyReminderSettings, saveDailyReminderSettings, type DailyReminderSettings } from "../lib/notifications";
 
 const themes: {
   id: ColorTheme;
@@ -37,11 +38,17 @@ const themes: {
 
 export default function SettingsPage() {
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(getSavedTheme);
+  const [reminder, setReminder] = useState<DailyReminderSettings>(getDailyReminderSettings);
   const activeTheme = themes.find((theme) => theme.id === selectedTheme) ?? themes[0];
 
   function chooseTheme(theme: ColorTheme) {
     setSelectedTheme(theme);
     applyTheme(theme);
+  }
+
+  function updateReminder(next: DailyReminderSettings) {
+    setReminder(next);
+    saveDailyReminderSettings(next);
   }
 
   return (
@@ -84,7 +91,7 @@ export default function SettingsPage() {
                 ))}
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-2">
-                <button type="button" className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ backgroundColor: activeTheme.colors[0] }}>Primary action</button>
+                <span className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ backgroundColor: activeTheme.colors[0] }}>Primary action</span>
                 <span className="rounded-lg border px-3 py-2 text-xs font-semibold" style={{ borderColor: activeTheme.colors[1], color: activeTheme.colors[1] }}>Accent detail</span>
               </div>
             </div>
@@ -128,6 +135,45 @@ export default function SettingsPage() {
           <p className="mt-4 border-t border-border/70 pt-4 text-xs text-muted">Switch light or dark mode from the top bar.</p>
         </section>
       </div>
+
+      <section className="notification-settings-card mt-5 rounded-[26px] border border-border/80 bg-surface p-5 shadow-lg shadow-black/10 sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-4">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </span>
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">Daily check-in</p>
+              <h2 className="mt-1 text-lg font-bold text-text">A gentle reminder to log today</h2>
+              <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">If you have not added a transaction by your chosen time, CashFlow will add a reminder to the bell while the app is open.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={reminder.enabled}
+            aria-label="Enable daily transaction reminder"
+            onClick={() => updateReminder({ ...reminder, enabled: !reminder.enabled })}
+            className={`reminder-switch relative h-8 w-[3.5rem] shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${reminder.enabled ? "border-accent bg-accent" : "border-border bg-background"}`}
+          >
+            <span className={`block size-5 rounded-full bg-white shadow transition-transform ${reminder.enabled ? "translate-x-6" : "translate-x-0"}`} />
+          </button>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border/70 pt-5">
+          <label htmlFor="daily-reminder-time" className="text-sm font-semibold text-text">Remind me at</label>
+          <input
+            id="daily-reminder-time"
+            name="daily_reminder_time"
+            type="time"
+            value={reminder.time}
+            disabled={!reminder.enabled}
+            onChange={(event) => updateReminder({ ...reminder, time: event.target.value })}
+            className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
+          />
+          <span className="text-xs text-muted">Default: 6:00 PM · No reminder is sent if you already logged a transaction that day.</span>
+        </div>
+      </section>
     </PageLayout>
   );
 }

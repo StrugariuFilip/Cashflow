@@ -44,7 +44,7 @@ export default function TransactionsPage() {
   const [transactionToDelete, setTransactionToDelete] =
     useState<Transaction | null>(null);
   const [filter, setFilter] = useState<TransactionFilter>("all");
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
 
   const [type, setType] = useState<"income" | "expense">("expense");
@@ -157,6 +157,14 @@ export default function TransactionsPage() {
     resetForm();
     setShowForm(true);
   }
+
+  useEffect(() => {
+    if (searchParams.get("new") !== "1") return;
+    openCreateForm();
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("new");
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   function chooseType(nextType: TransactionType) {
     if (nextType !== type) {
@@ -288,6 +296,12 @@ export default function TransactionsPage() {
         throw new Error(await getErrorMessage(response));
       }
 
+      if (!isEditing) {
+        window.dispatchEvent(new CustomEvent("cashflow:transaction-created", {
+          detail: transactionDate,
+        }));
+      }
+
       const updatedHistory = await loadTransactions(page, filter);
       if (!isEditing && updatedHistory.total_pages > page) {
         setPage(updatedHistory.total_pages);
@@ -353,7 +367,7 @@ export default function TransactionsPage() {
 
   return (
     <PageLayout>
-        <div className="flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+        <div className="transaction-heading flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
             Account activity
@@ -370,9 +384,11 @@ export default function TransactionsPage() {
           <button
             type="button"
             onClick={openCreateForm}
-            className="cursor-pointer rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
+            className="transaction-add-button group/add flex cursor-pointer items-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
           >
-            + Add transaction
+            <span className="flex size-6 items-center justify-center rounded-lg bg-background/15 transition-transform duration-200 group-hover/add:rotate-90" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
+            Add transaction
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 transition-transform group-hover/add:translate-x-1"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
         )}
       </div>
@@ -511,6 +527,7 @@ export default function TransactionsPage() {
             </label>
             <input
               id="amount"
+              name="amount"
               className={inputClass}
               type="number"
               required
@@ -570,6 +587,7 @@ export default function TransactionsPage() {
               {categoryGroup === "other" ? (
                 <input
                   id="category"
+                  name="custom_category"
                   className={inputClass}
                   placeholder="Name your category"
                   required
@@ -659,6 +677,8 @@ export default function TransactionsPage() {
             </label>
             <input
               id="description"
+              name="description"
+              autoComplete="off"
               className={inputClass}
               placeholder="e.g., Weekly groceries"
               maxLength={500}
@@ -770,7 +790,7 @@ export default function TransactionsPage() {
           {transactions.map((transaction) => (
             <article
               key={transaction.id}
-              className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 transition duration-200 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5"
+              className="transaction-row group/row relative flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 transition duration-200 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5"
             >
               <div className="flex min-w-0 items-start gap-4">
                 <span

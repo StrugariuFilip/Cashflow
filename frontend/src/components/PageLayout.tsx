@@ -6,6 +6,19 @@ import { clearToken } from "../lib/auth";
 import { getToken } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { applyMode, getSavedMode, type ColorMode } from "../lib/preferences";
+import {
+  addDailyReminder,
+  clearNotifications,
+  dismissNotification,
+  getDailyReminderSettings,
+  getNotifications,
+  hasSentReminderToday,
+  markAllNotificationsRead,
+  markReminderSent,
+  markNotificationRead,
+  resolveDailyReminder,
+  type AppNotification,
+} from "../lib/notifications";
 
 export default function PageLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -13,11 +26,80 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>(getNotifications);
   const [mode, setMode] = useState<ColorMode>(getSavedMode);
   const [displayName, setDisplayName] = useState("");
   const [avatarData, setAvatarData] = useState("");
 
   useEffect(() => setSearch(searchParams.get("search") ?? ""), [searchParams]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [notificationsOpen]);
+
+  useEffect(() => {
+    let checkingReminder = false;
+
+    const checkDailyReminder = async () => {
+      const settings = getDailyReminderSettings();
+      if (!settings.enabled) return;
+
+      const now = new Date();
+      const dateKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+      const [targetHour, targetMinute] = settings.time.split(":").map(Number);
+      const afterReminderTime = now.getHours() * 60 + now.getMinutes() >= targetHour * 60 + targetMinute;
+      if (!afterReminderTime || hasSentReminderToday(dateKey) || checkingReminder) return;
+
+      checkingReminder = true;
+      try {
+        const response = await fetch(`${API_URL}/api/v1/transactions`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        });
+        if (!response.ok) return;
+        const transactions = await response.json() as { transaction_date: string }[];
+        const alreadyLoggedToday = transactions.some((transaction) => transaction.transaction_date === dateKey);
+        if (!alreadyLoggedToday) {
+          setNotifications(addDailyReminder(dateKey));
+          toast("Your daily money check-in is ready.");
+        }
+        markReminderSent(dateKey);
+      } catch {
+        // Retry on the next interval or when the user returns to the tab.
+      } finally {
+        checkingReminder = false;
+      }
+    };
+
+    const refreshNotifications = () => setNotifications(getNotifications());
+    const refreshReminderSettings = () => void checkDailyReminder();
+    const resolveReminderForTransaction = (event: Event) => {
+      const transactionDate = (event as CustomEvent<string>).detail;
+      const now = new Date();
+      const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
+      if (transactionDate === today) setNotifications(resolveDailyReminder(today));
+    };
+    const interval = window.setInterval(() => void checkDailyReminder(), 60_000);
+    window.addEventListener("focus", checkDailyReminder);
+    window.addEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
+    window.addEventListener("cashflow:notifications-updated", refreshNotifications);
+    window.addEventListener("cashflow:transaction-created", resolveReminderForTransaction);
+    window.addEventListener("storage", refreshNotifications);
+    void checkDailyReminder();
+
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", checkDailyReminder);
+      window.removeEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
+      window.removeEventListener("cashflow:notifications-updated", refreshNotifications);
+      window.removeEventListener("cashflow:transaction-created", resolveReminderForTransaction);
+      window.removeEventListener("storage", refreshNotifications);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -82,19 +164,20 @@ export default function PageLayout({ children }: { children: ReactNode }) {
         : "Personalize your CashFlow experience.";
 
   return (
-    <main className="min-h-screen bg-background text-text lg:flex">
-      <aside className="flex shrink-0 flex-col justify-between bg-[#100c14] px-4 py-4 text-white lg:sticky lg:top-0 lg:h-screen lg:w-[230px] lg:px-5 lg:py-7">
+    <main className="app-shell min-h-screen bg-background text-text lg:flex">
+      <a href="#page-content" className="skip-link">Skip to content</a>
+      <aside className="sidebar-shell flex shrink-0 flex-col justify-between border-border/70 bg-surface/90 px-4 py-4 text-text backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-[230px] lg:border-r lg:px-5 lg:py-7">
         <div>
-          <Link to="/dashboard" className="flex items-center gap-3 rounded-xl px-2 py-2.5">
+          <Link to="/dashboard" className="group flex items-center gap-3 rounded-xl px-2 py-2.5">
             <BrandMark />
-            <span className="text-[15px] font-semibold tracking-wide">CashFlow</span>
+            <span translate="no" className="text-[15px] font-semibold tracking-wide">CashFlow</span>
           </Link>
-          <p className="mb-2 mt-9 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">Menu</p>
+          <p className="mb-2 mt-9 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75">Menu</p>
           <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
             <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" />
             <SidebarLink to="/transactions" kind="transactions" label="Transactions" />
           </nav>
-          <p className="mb-2 mt-8 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-white/40">General</p>
+          <p className="mb-2 mt-8 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75">General</p>
           <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
             <SidebarLink to="/profile" kind="profile" label="Profile" />
             <SidebarLink to="/settings" kind="settings" label="Settings" />
@@ -106,46 +189,73 @@ export default function PageLayout({ children }: { children: ReactNode }) {
           <p className="mt-5 text-sm font-semibold">Money, in focus</p>
           <p className="mt-1 text-xs leading-5 text-white/55">A clearer picture of your income and spending.</p>
         </div>
-        <button className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-white/60 transition hover:bg-white/5 hover:text-white" onClick={logout}>
+        <button type="button" className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-background hover:text-text" onClick={logout}>
           <NavIcon kind="logout" /> Log out
         </button>
       </aside>
 
       <section className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1500px]">
-          <header className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/70 bg-surface/90 px-4 py-3 shadow-sm sm:px-5">
+          <header className={`relative mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/70 bg-surface/90 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-5 ${notificationsOpen ? "z-[130]" : "z-10"}`}>
             <div className="min-w-[170px]">
-              <h1 className="text-lg font-semibold tracking-tight sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""} 👋</h1>
+              <p className="flex items-center gap-2 text-lg font-semibold tracking-tight text-text sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""}<span className="welcome-spark" aria-hidden="true"><NavIcon kind="spark" /></span></p>
               <p className="mt-0.5 text-xs text-muted">{subtitle}</p>
             </div>
             <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
               <form onSubmit={submitSearch} className="relative hidden w-full max-w-[310px] sm:block">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><NavIcon kind="search" /></span>
-                <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search transactions" className="w-full rounded-xl border border-border bg-background px-10 py-2.5 text-sm text-text outline-none transition placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/20" />
+                <input name="transaction-search" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search transactions" className="w-full rounded-xl border border-border bg-background px-10 py-2.5 text-sm text-text transition-colors placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/20" />
                 {search && <button type="button" onClick={() => { setSearch(""); if (location.pathname === "/transactions") setSearchParams({}); }} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-text">×</button>}
               </form>
-              <div className="relative">
-                <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label="Notifications" aria-expanded={notificationsOpen} className="relative flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:border-accent/50 hover:text-text">
+              <div className={`relative ${notificationsOpen ? "z-[150]" : "z-10"}`}>
+                <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label={`Notifications${notifications.filter((item) => !item.readAt).length ? `, ${notifications.filter((item) => !item.readAt).length} unread` : ""}`} aria-expanded={notificationsOpen} aria-controls="notification-center" className="relative flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:border-accent/50 hover:text-text">
                   <NavIcon kind="bell" />
+                  {notifications.some((item) => !item.readAt) && <span className="notification-count" aria-hidden="true">{notifications.filter((item) => !item.readAt).length}</span>}
                 </button>
-                {notificationsOpen && <div className="absolute right-0 top-12 z-40 w-64 rounded-2xl border border-border bg-surface p-4 shadow-2xl"><p className="text-sm font-semibold">Notifications</p><p className="mt-2 text-xs leading-5 text-muted">You’re all caught up. New account and transaction alerts will appear here.</p><button onClick={() => setNotificationsOpen(false)} className="mt-3 cursor-pointer text-xs font-semibold text-accent">Close</button></div>}
+                {notificationsOpen && <>
+                  <button type="button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)} className="fixed inset-0 z-30 cursor-default" />
+                  <section id="notification-center" role="dialog" aria-modal="false" aria-labelledby="notification-title" className="notification-center absolute right-0 top-12 z-[160] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+                    <div className="flex items-center justify-between gap-3 border-b border-border/70 p-4">
+                      <div><h2 id="notification-title" className="text-sm font-bold text-text">Notifications</h2><p className="mt-0.5 text-xs text-muted">{notifications.length ? `${notifications.length} recent` : "Your activity alerts"}</p></div>
+                      {notifications.some((item) => !item.readAt) && <button type="button" onClick={() => setNotifications(markAllNotificationsRead())} className="cursor-pointer text-[11px] font-semibold text-accent transition hover:text-primary">Mark all read</button>}
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div className="px-5 py-8 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent/10 text-accent"><NavIcon kind="bell" /></span><p className="mt-3 text-sm font-semibold text-text">All caught up</p><p className="mt-1 text-xs leading-5 text-muted">Daily reminders can be enabled in Settings.</p><Link to="/settings" onClick={() => setNotificationsOpen(false)} className="mt-3 inline-flex text-xs font-semibold text-accent hover:text-primary">Set a reminder <span aria-hidden="true" className="ml-1">→</span></Link></div>
+                    ) : (
+                      <ul className="notification-list themed-scrollbar max-h-[min(22rem,60vh)] divide-y divide-border/60 overflow-y-auto">
+                        {notifications.map((notification) => <li key={notification.id} className={`notification-item flex gap-3 p-4 ${notification.readAt ? "is-read" : "is-unread"}`}>
+                          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><NavIcon kind="spark" /></span>
+                          <button type="button" onClick={() => setNotifications(markNotificationRead(notification.id))} className="min-w-0 flex-1 cursor-pointer text-left" aria-label={`Mark ${notification.title} as read`}>
+                            <span className="flex items-center gap-2 text-xs font-bold text-text">{notification.title}{!notification.readAt && <span className="size-1.5 rounded-full bg-accent" aria-label="Unread" />}</span>
+                            <span className="mt-1 block text-xs leading-5 text-muted">{notification.message}</span>
+                            <time className="mt-2 block text-[10px] text-muted/75" dateTime={notification.createdAt}>{new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(notification.createdAt))}</time>
+                          </button>
+                          <button type="button" onClick={() => setNotifications(dismissNotification(notification.id))} aria-label={`Dismiss ${notification.title}`} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-background hover:text-text">×</button>
+                        </li>)}
+                      </ul>
+                    )}
+                    {notifications.length > 0 && <div className="flex items-center justify-between border-t border-border/70 px-4 py-3"><Link to="/settings" onClick={() => setNotificationsOpen(false)} className="text-xs font-semibold text-accent hover:text-primary">Reminder settings</Link><button type="button" onClick={() => setNotifications(clearNotifications())} className="cursor-pointer text-xs text-muted transition hover:text-danger">Clear all</button></div>}
+                  </section>
+                </>}
               </div>
               <button type="button" onClick={toggleMode} aria-label={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} title={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} className="flex h-10 cursor-pointer items-center gap-1 rounded-xl border border-border bg-background p-1 text-muted transition hover:text-text">
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "light" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="sun" /></span>
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "dark" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="moon" /></span>
               </button>
               <Link to="/profile" aria-label="Open profile" title="Open profile" className="group flex size-10 items-center justify-center overflow-hidden rounded-xl border border-border bg-gradient-to-br from-accent/30 to-primary/30 text-text transition hover:ring-2 hover:ring-accent/40">
-                {avatarData ? <img src={avatarData} alt="" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-background/50"><NavIcon kind="profile" /></span>}
+                {avatarData ? <img src={avatarData} alt="" width={40} height={40} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-background/50"><NavIcon kind="profile" /></span>}
               </Link>
             </div>
           </header>
-          <div className="sm:hidden">
-            <form onSubmit={submitSearch} className="relative mb-5">
-              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><NavIcon kind="search" /></span>
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search transactions" className="w-full rounded-xl border border-border bg-surface px-10 py-2.5 text-sm text-text outline-none placeholder:text-muted/65 focus:border-accent" />
-            </form>
+          <div id="page-content" tabIndex={-1} className="min-w-0">
+            <div className="sm:hidden">
+              <form onSubmit={submitSearch} className="relative mb-5">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><NavIcon kind="search" /></span>
+                <input name="transaction-search-mobile" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search transactions" className="w-full rounded-xl border border-border bg-surface px-10 py-2.5 text-sm text-text placeholder:text-muted/65 focus:border-accent" />
+              </form>
+            </div>
+            {children}
           </div>
-          {children}
         </div>
       </section>
     </main>
@@ -153,11 +263,11 @@ export default function PageLayout({ children }: { children: ReactNode }) {
 }
 
 function SidebarLink({ to, kind, label }: { to: string; kind: "dashboard" | "transactions" | "profile" | "settings"; label: string }) {
-  return <NavLink to={to} className={({ isActive }) => `flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm transition ${isActive ? "bg-white/10 font-medium text-white" : "text-white/55 hover:bg-white/5 hover:text-white"}`}><NavIcon kind={kind} />{label}</NavLink>;
+  return <NavLink to={to} className={({ isActive }) => `sidebar-link group/sidebar relative flex items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
 }
 
 function BrandMark() {
-  return <span className="flex size-9 items-center justify-center rounded-xl border border-white/25 bg-white/5 text-white"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-5"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M9 9h6M9 15h6"/><path d="M12 3v2m0 14v2"/></svg></span>;
+  return <span className="brand-mark flex size-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-accent"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-5"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M9 9h6M9 15h6"/><path d="M12 3v2m0 14v2"/></svg></span>;
 }
 
 function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
