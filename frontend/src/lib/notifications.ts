@@ -3,6 +3,7 @@ import { getToken } from "./auth";
 export type DailyReminderSettings = {
   enabled: boolean;
   time: string;
+  petEnabled: boolean;
 };
 
 export type AppNotification = {
@@ -17,6 +18,7 @@ export type AppNotification = {
 const DEFAULT_SETTINGS: DailyReminderSettings = {
   enabled: false,
   time: "18:00",
+  petEnabled: true,
 };
 
 function userScope() {
@@ -62,6 +64,7 @@ export function getDailyReminderSettings(): DailyReminderSettings {
     time: typeof saved.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(saved.time)
       ? saved.time
       : DEFAULT_SETTINGS.time,
+    petEnabled: saved.petEnabled !== false,
   };
 }
 

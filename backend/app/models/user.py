@@ -16,6 +16,7 @@ class User(Base):
     avatar_data: Mapped[str | None] = mapped_column(Text, nullable=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True, nullable=False)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    token_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     
     transactions: Mapped[list["Transaction"]] = relationship(
         back_populates="user",

@@ -1,4 +1,5 @@
 import os
+import hashlib
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -21,6 +22,10 @@ def hash_password(password: str) -> str:
     return password_hasher.hash(password)
 
 
+def hash_password_reset_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def verify_password(password: str, password_hash: str) -> bool:
     try:
         return password_hasher.verify(password_hash, password)
@@ -28,9 +33,9 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_access_token(user_id: int) -> str:
+def create_access_token(user_id: int, token_version: int = 0) -> str:
     expires = datetime.now(timezone.utc) + timedelta(
         minutes=ACCESS_TOKEN_MINUTES
     )
-    payload = {"sub": str(user_id), "exp": expires}
+    payload = {"sub": str(user_id), "ver": token_version, "exp": expires}
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)

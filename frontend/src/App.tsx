@@ -8,6 +8,7 @@ import LoginPage from "./pages/LoginPage";
 import TransactionsPage from "./pages/TransactionsPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import SessionExpirationWatcher from "./components/SessionExpirationWatcher";
 import { applyMode, applyTheme, getSavedMode, getSavedTheme } from "./lib/preferences";
 
@@ -35,6 +36,7 @@ export default function App() {
           }
         />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route
           path="/dashboard"
           element={

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import CashFlowMark from "../components/CashFlowMark";
 import { API_URL } from "../lib/api";
 import { getToken, saveToken } from "../lib/auth";
 
@@ -99,10 +100,27 @@ export default function LoginPage() {
 
     try {
       if (isResettingPassword) {
+        const response = await fetch(
+          `${API_URL}/api/v1/auth/password-reset/request`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: email.trim() }),
+          },
+        );
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            getApiErrorMessage(data.detail) ?? "Could not request a password reset.",
+          );
+        }
+
         const message =
-          "Password reset email is not connected yet. The recovery backend will be added after the demo.";
+          typeof data.message === "string"
+            ? data.message
+            : "If an account exists for that email, password reset instructions will be sent shortly.";
         setResetNotice(message);
-        toast.info("Password recovery is coming soon.");
+        toast.success("Password reset instructions are on their way.");
         return;
       }
 
@@ -235,8 +253,8 @@ export default function LoginPage() {
                   Your activity, organized in one place
                 </p>
               </div>
-              <span className="rounded-xl bg-accent/15 px-3 py-2 text-xs font-semibold text-accent">
-                CASHFLOW
+              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.16em] text-text">
+                <CashFlowMark size={22} /> CASHFLOW
               </span>
             </div>
             <div className="mt-7 flex h-28 items-end gap-2" aria-hidden="true">
@@ -273,11 +291,12 @@ export default function LoginPage() {
             onSubmit={submit}
             className="rounded-[2rem] border border-border/70 bg-surface/95 p-7 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9"
           >
-            <div className="flex items-center gap-2.5">
-              <span className="h-5 w-1 rounded-full bg-primary" />
-              <p className="text-sm font-bold tracking-[0.22em] text-primary">
-                CASHFLOW
-              </p>
+            <div className="flex items-center gap-3">
+              <CashFlowMark size={38} />
+              <div>
+                <p className="text-sm font-bold tracking-[0.2em] text-primary">CASHFLOW</p>
+                <p className="mt-0.5 text-[11px] text-muted">Personal finance</p>
+              </div>
             </div>
 
             <h2 className="mt-8 text-3xl font-bold tracking-tight">
@@ -304,6 +323,7 @@ export default function LoginPage() {
                   <input
                     className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
                     id="first-name"
+                    name="first_name"
                     type="text"
                     autoComplete="given-name"
                     placeholder="First name"
@@ -325,6 +345,7 @@ export default function LoginPage() {
                   <input
                     className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
                     id="last-name"
+                    name="last_name"
                     type="text"
                     autoComplete="family-name"
                     placeholder="Last name"
@@ -372,8 +393,10 @@ export default function LoginPage() {
               <input
                 className="w-full rounded-xl border border-border bg-background py-3.5 pl-11 pr-4 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
                 id="email"
+                name="email"
                 type="email"
                 autoComplete="email"
+                spellCheck={false}
                 placeholder="name@example.com"
                 required
                 value={email}
@@ -438,6 +461,7 @@ export default function LoginPage() {
                   <input
                     className="w-full rounded-xl border border-border bg-background py-3.5 pl-11 pr-12 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
                     id="password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete={isRegistering ? "new-password" : "current-password"}
                     placeholder={isRegistering ? "At least 8 characters" : "Your password"}
@@ -492,6 +516,7 @@ export default function LoginPage() {
                       <input
                         className="w-full rounded-xl border border-border bg-background px-4 py-3.5 pr-12 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
                         id="confirm-password"
+                        name="confirm_password"
                         type={showConfirmPassword ? "text" : "password"}
                         autoComplete="new-password"
                         placeholder="Enter your password again"
@@ -527,8 +552,8 @@ export default function LoginPage() {
 
             {isResettingPassword && (
               <div className="mt-5 rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm leading-5 text-muted">
-                Email recovery is being prepared. The reset link will work once
-                the email backend is connected.
+                If an account exists for this address, you will receive a one-time
+                link that expires after 30 minutes.
               </div>
             )}
             {resetNotice && (

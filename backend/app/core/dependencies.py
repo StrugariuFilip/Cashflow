@@ -35,11 +35,12 @@ def get_current_user(
             algorithms=[JWT_ALGORITHM],
         )
         user_id = int(payload["sub"])
-    except (InvalidTokenError, KeyError, ValueError):
+        token_version = int(payload.get("ver", 0))
+    except (InvalidTokenError, KeyError, TypeError, ValueError):
         raise credentials_error
 
     user = db.query(User).filter(User.id == user_id).first()
-    if user is None:
+    if user is None or token_version != user.token_version:
         raise credentials_error
 
     return user
