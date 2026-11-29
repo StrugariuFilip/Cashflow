@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
 import { API_URL } from "../lib/api";
-import { getToken } from "../lib/auth";
+import { clearToken, getToken } from "../lib/auth";
 
 type UserProfile = {
   id: number;
@@ -18,6 +18,7 @@ const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export default function ProfilePage() {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingPhoto, setSavingPhoto] = useState(false);
@@ -65,6 +66,12 @@ export default function ProfilePage() {
     ? `${profile.first_name.slice(0, 1)}${profile.last_name.slice(0, 1)}`.toUpperCase() || "C"
     : "C";
   const visiblePhoto = previewUrl || profile?.avatar_data || "";
+
+  function logout() {
+    clearToken();
+    toast.success("You have been logged out.");
+    navigate("/login", { replace: true });
+  }
 
   function choosePhoto(file?: File) {
     if (!file) return;
@@ -190,12 +197,12 @@ export default function ProfilePage() {
         <p className="mt-1.5 text-sm text-muted">Manage your personal details and profile photo.</p>
       </header>
       <div className="space-y-5">
-        <section className="rounded-[26px] border border-border/70 bg-surface p-5 shadow-lg shadow-black/10 sm:p-7">
+        <section className="profile-identity-card relative min-w-0 overflow-hidden rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 items-center gap-5">
-              <div className="relative size-20 shrink-0 overflow-hidden rounded-full border-2 border-border bg-background text-xl font-bold text-accent sm:size-24">
+              <div className="profile-avatar relative size-20 shrink-0 overflow-hidden rounded-full border-2 border-border bg-background text-xl font-bold text-accent sm:size-24">
                 {visiblePhoto ? (
-                  <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} className="size-full object-cover" />
+                  <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} width={96} height={96} className="size-full object-cover" />
                 ) : (
                   <span className="flex size-full items-center justify-center">{initials}</span>
                 )}
@@ -207,7 +214,7 @@ export default function ProfilePage() {
               </div>
             </div>
 
-            <div className="md:ml-auto md:w-full md:max-w-md">
+            <div className="profile-photo-panel md:ml-auto md:w-full md:max-w-md">
               <input
                 ref={fileInput}
                 type="file"
@@ -225,6 +232,7 @@ export default function ProfilePage() {
                   disabled={savingPhoto || removingPhoto}
                   className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-background transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
+                  <span className="mr-2 inline-flex align-[-3px]" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 13V4m0 0L6.5 7.5M10 4l3.5 3.5M4 12.5v2A1.5 1.5 0 0 0 5.5 16h9a1.5 1.5 0 0 0 1.5-1.5v-2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
                   {profile?.avatar_data ? "Change photo" : "Add a photo"}
                 </button>
                 {profile?.avatar_data && !selectedPhoto && (
@@ -256,13 +264,13 @@ export default function ProfilePage() {
             </div>
           )}
 
-          <div className="mt-5 flex items-center gap-2 border-t border-border/70 pt-4 text-xs text-muted">
+          <div className="mt-5 flex min-w-0 items-start gap-2 border-t border-border/70 pt-4 text-xs text-muted">
             <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[10px] text-accent" aria-hidden="true">✓</span>
-            <p><span className="font-semibold text-text">Private account.</span> Your profile and transactions are visible only to you.</p>
+            <p className="min-w-0 break-words"><span className="font-semibold text-text">Private account.</span> Your profile and transactions are visible only to you.</p>
           </div>
         </section>
 
-        <section className="rounded-[26px] border border-border/70 bg-surface p-5 shadow-lg shadow-black/10 sm:p-7">
+        <section className="profile-details-card min-w-0 rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">Account information</p>
@@ -281,11 +289,11 @@ export default function ProfilePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="text-xs font-semibold text-muted">
                     First name
-                    <input required maxLength={50} autoComplete="given-name" value={firstNameDraft} onChange={(event) => setFirstNameDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15" />
+                    <input required maxLength={50} name="first_name" autoComplete="given-name" value={firstNameDraft} onChange={(event) => setFirstNameDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15" />
                   </label>
                   <label className="text-xs font-semibold text-muted">
                     Last name
-                    <input required maxLength={50} autoComplete="family-name" value={lastNameDraft} onChange={(event) => setLastNameDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15" />
+                    <input required maxLength={50} name="last_name" autoComplete="family-name" value={lastNameDraft} onChange={(event) => setLastNameDraft(event.target.value)} className="mt-2 w-full rounded-xl border border-border bg-background px-3.5 py-3 text-sm text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15" />
                   </label>
                 </div>
                 <div className="mt-4 flex justify-end gap-2">
@@ -303,22 +311,38 @@ export default function ProfilePage() {
         </section>
 
         <section className="grid gap-3 sm:grid-cols-2">
-          <Link to="/transactions" className="group flex items-center gap-4 rounded-[22px] border border-border/70 bg-surface p-4 transition hover:-translate-y-0.5 hover:border-accent/35 hover:bg-accent/5 sm:p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-lg font-bold text-accent" aria-hidden="true">↗</span>
+          <Link to="/transactions" className="profile-shortcut group flex items-center gap-4 rounded-[22px] border border-border/70 bg-surface p-4 transition hover:-translate-y-0.5 hover:border-accent/35 hover:bg-accent/5 sm:p-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/10 text-accent" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M4 16.5 9 11l3 3 7-8M14 6h5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
             <span className="min-w-0">
               <span className="block text-sm font-bold text-text">Your transactions</span>
               <span className="mt-1 block text-xs leading-5 text-muted">Review and manage your income and expenses.</span>
             </span>
-            <span className="ml-auto text-accent transition group-hover:translate-x-1" aria-hidden="true">→</span>
+            <span className="profile-shortcut-arrow ml-auto text-accent transition group-hover:translate-x-1" aria-hidden="true">→</span>
           </Link>
-          <Link to="/settings" className="group flex items-center gap-4 rounded-[22px] border border-border/70 bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/35 hover:bg-primary/5 sm:p-5">
-            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-lg font-bold text-primary" aria-hidden="true">⚙</span>
+          <Link to="/settings" className="profile-shortcut group flex items-center gap-4 rounded-[22px] border border-border/70 bg-surface p-4 transition hover:-translate-y-0.5 hover:border-primary/35 hover:bg-primary/5 sm:p-5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" className="size-5"><circle cx="12" cy="12" r="3.2" stroke="currentColor" strokeWidth="1.7"/><path d="M19.3 13.5a7.6 7.6 0 0 0 0-3l1.5-1.2-1.7-3-1.8.7a7.4 7.4 0 0 0-2.6-1.5L14.4 3h-4.8l-.3 2.5a7.4 7.4 0 0 0-2.6 1.5l-1.8-.7-1.7 3 1.5 1.2a7.6 7.6 0 0 0 0 3l-1.5 1.2 1.7 3 1.8-.7a7.4 7.4 0 0 0 2.6 1.5l.3 2.5h4.8l.3-2.5a7.4 7.4 0 0 0 2.6-1.5l1.8.7 1.7-3-1.5-1.2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg></span>
             <span className="min-w-0">
               <span className="block text-sm font-bold text-text">Account settings</span>
               <span className="mt-1 block text-xs leading-5 text-muted">Personalize the look and feel of CashFlow.</span>
             </span>
-            <span className="ml-auto text-primary transition group-hover:translate-x-1" aria-hidden="true">→</span>
+            <span className="profile-shortcut-arrow ml-auto text-primary transition group-hover:translate-x-1" aria-hidden="true">→</span>
           </Link>
+        </section>
+
+        <section className="flex flex-col gap-4 rounded-[22px] border border-danger/20 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-danger/20 bg-danger/10 text-danger" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M10 17l5-5-5-5m5 5H3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-text">Sign out</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted">Log out of CashFlow on this device.</p>
+            </div>
+          </div>
+          <button type="button" onClick={logout} className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-danger/30 px-4 py-2.5 text-sm font-semibold text-danger transition hover:border-danger/60 hover:bg-danger/10 sm:w-auto">
+            Log out
+            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </button>
         </section>
       </div>
     </PageLayout>

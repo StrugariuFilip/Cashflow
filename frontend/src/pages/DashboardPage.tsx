@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
+import CashFlowMark from "../components/CashFlowMark";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import { formatCategory, getCategoryGroup } from "../lib/categories";
@@ -461,7 +462,7 @@ export default function DashboardPage() {
       {!loading && summary && (
         <>
           <section
-            className="dashboard-hero relative isolate mb-7 overflow-hidden rounded-[30px] border border-border/80 px-6 py-7 shadow-2xl shadow-black/20 sm:px-9 sm:py-9 xl:px-11"
+            className="dashboard-hero relative isolate mb-7 min-w-0 overflow-hidden rounded-[30px] border border-border/80 px-4 py-5 shadow-2xl shadow-black/20 sm:px-9 sm:py-9 xl:px-11"
             onPointerMove={(event) => {
               const bounds = event.currentTarget.getBoundingClientRect();
               const x = ((event.clientX - bounds.left) / bounds.width) * 100;
@@ -483,7 +484,7 @@ export default function DashboardPage() {
                   <span className="relative flex size-2"><span className="absolute inline-flex size-full animate-ping rounded-full bg-accent opacity-60" /><span className="relative inline-flex size-2 rounded-full bg-accent" /></span>
                   Your financial signal
                 </div>
-                <h1 className="mt-5 text-4xl font-bold leading-[1.05] tracking-tight text-text sm:text-5xl xl:text-[3.5rem]">
+                <h1 className="mt-5 break-words text-3xl font-bold leading-[1.05] tracking-tight text-text sm:text-5xl xl:text-[3.5rem]">
                   Make your money <span className="dashboard-gradient-text">move with you.</span>
                 </h1>
                 <p className="mt-4 max-w-xl text-sm leading-6 text-muted sm:text-base">
@@ -509,10 +510,10 @@ export default function DashboardPage() {
                 <span className="dashboard-orbit-dot dashboard-orbit-dot-one absolute left-8 top-10 size-3 rounded-full bg-primary shadow-[0_0_22px_var(--color-primary)]" />
                 <span className="dashboard-orbit-dot dashboard-orbit-dot-two absolute bottom-9 right-9 size-2.5 rounded-full bg-chart-3 shadow-[0_0_18px_var(--color-chart-3)]" />
                 <span className="dashboard-orbit-dot dashboard-orbit-dot-three absolute right-6 top-1/2 size-2 rounded-full bg-accent shadow-[0_0_16px_var(--color-accent)]" />
-                <div className="dashboard-orbit-core relative flex size-28 flex-col items-center justify-center rounded-[2rem] border border-white/15 bg-background/65 text-center shadow-2xl shadow-accent/15 backdrop-blur-xl">
-                  <svg viewBox="0 0 36 36" className="size-8 text-accent" fill="none"><path d="M4 23.5 11 17l5 3.5L28 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/><path d="M22.5 9H28v5.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  <span className="mt-1 text-[9px] font-bold uppercase tracking-[0.14em] text-muted">Cashflow</span>
-                  <span className="text-xs font-bold text-text">in motion</span>
+                <div className="dashboard-orbit-core relative flex size-36 flex-col items-center justify-center rounded-[2rem] border border-white/15 bg-background/65 text-center shadow-2xl shadow-accent/15 backdrop-blur-xl">
+                  <CashFlowMark className="startup-logo-mark dashboard-motion-mark" size={76} />
+                  <span className="mt-3 text-[10px] font-bold uppercase tracking-[0.2em] text-text">CashFlow</span>
+                  <span className="mt-0.5 text-[9px] font-semibold tracking-wide text-muted">in motion</span>
                 </div>
               </div>
             </div>
@@ -567,11 +568,11 @@ export default function DashboardPage() {
                 {(overviewMode === "weekly" || overviewMode === "daily") && <button type="button" aria-label={overviewMode === "weekly" ? "Previous week" : "Previous day"} onClick={() => { if (overviewMode === "weekly") setWeekStart((value) => shiftWeek(value, -1)); else setSelectedDate((value) => shiftDate(value, -1)); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className="flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted transition hover:border-accent/60 hover:text-accent">‹</button>}
                 {(overviewMode === "yearly" || overviewMode === "monthly") && (
                   <div className={`group relative ${periodMenuOpen ? "z-[100]" : "z-10"}`} onMouseEnter={() => setPeriodMenuOpen(true)} onMouseLeave={() => setPeriodMenuOpen(false)}>
-                    <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => setPeriodMenuOpen((open) => !open)} className="flex min-w-32 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
+                    <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => setPeriodMenuOpen((open) => !open)} className="flex min-w-32 max-w-[calc(100vw-2rem)] cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
                       {overviewMode === "yearly" ? reportYear : fullMonthNames[selectedMonth]}
                       <span className={`text-muted transition-transform ${periodMenuOpen ? "rotate-180" : ""}`}>⌄</span>
                     </button>
-                    {periodMenuOpen && <div role="listbox" aria-label={overviewMode === "yearly" ? "Choose year" : "Choose month"} className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-40 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
+                    {periodMenuOpen && <div role="listbox" aria-label={overviewMode === "yearly" ? "Choose year" : "Choose month"} className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-40 max-w-[calc(100vw-2rem)] grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
                       {overviewMode === "yearly"
                         ? reportYears.map((year) => <button key={year} type="button" role="option" aria-selected={reportYear === year} onClick={() => { setSelectedYear(year); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${reportYear === year ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>{year}</button>)
                         : fullMonthNames.map((month, index) => <button key={month} type="button" role="option" aria-selected={selectedMonth === index} onClick={() => { setSelectedMonth(index); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${selectedMonth === index ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>{month}</button>)}
@@ -579,16 +580,16 @@ export default function DashboardPage() {
                   </div>
                 )}
                 {(overviewMode === "weekly" || overviewMode === "daily") && <div className={`group relative ${periodMenuOpen ? "z-[100]" : "z-10"}`} onMouseLeave={() => setPeriodMenuOpen(false)}>
-                  <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => { if (overviewMode === "daily" && !periodMenuOpen) setCalendarMonth(new Date(`${selectedDate}T12:00:00`)); setPeriodMenuOpen((open) => !open); }} className="flex min-w-48 cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
+                  <button type="button" aria-expanded={periodMenuOpen} aria-haspopup="listbox" onClick={() => { if (overviewMode === "daily" && !periodMenuOpen) setCalendarMonth(new Date(`${selectedDate}T12:00:00`)); setPeriodMenuOpen((open) => !open); }} className="flex min-w-40 max-w-[calc(100vw-2rem)] cursor-pointer items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
                     {overviewMode === "weekly" ? weekRangeLabel : selectedDateLabel}
                     <span className={`shrink-0 text-muted transition-transform ${periodMenuOpen ? "rotate-180" : ""}`}>⌄</span>
                   </button>
                   {periodMenuOpen && (overviewMode === "weekly" ? (
-                    <div role="listbox" aria-label="Choose a week" className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-56 grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
+                    <div role="listbox" aria-label="Choose a week" className="themed-scrollbar absolute right-0 top-full z-[110] grid max-h-72 min-w-56 max-w-[calc(100vw-2rem)] grid-cols-1 gap-1 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30">
                       {weekOptions.map((start) => <button key={start} type="button" role="option" aria-selected={weekStart === start} onClick={() => { setWeekStart(start); setPeriodMenuOpen(false); setHoveredPointKey(null); setChartZoom(1); }} className={`cursor-pointer rounded-lg px-3 py-2 text-left text-sm transition ${weekStart === start ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}>Week of {formatWeekRange(start)}</button>)}
                     </div>
                   ) : (
-                    <div className="absolute right-0 top-full z-[110] w-[19rem] rounded-2xl border border-border bg-surface p-4 shadow-2xl shadow-black/30">
+                    <div className="absolute right-0 top-full z-[110] w-[min(19rem,calc(100vw-2rem))] rounded-2xl border border-border bg-surface p-4 shadow-2xl shadow-black/30">
                       <div className="mb-4 flex items-center justify-between">
                         <button type="button" aria-label="Previous calendar month" onClick={() => setCalendarMonth((date) => new Date(date.getFullYear(), date.getMonth() - 1, 1))} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition hover:border-accent/60 hover:bg-accent/10 hover:text-accent">‹</button>
                         <p className="text-sm font-bold text-text">{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(calendarMonth)}</p>
@@ -868,13 +869,24 @@ export default function DashboardPage() {
                   .map((transaction) => (
                     <div key={transaction.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl text-lg font-bold ${transaction.type === "income" ? "bg-accent/15 text-accent" : "bg-primary/15 text-primary"}`}>{transaction.type === "income" ? "+" : "−"}</span>
+                        <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${transaction.type === "income" ? "border-accent/20 bg-accent/10 text-accent" : "border-primary/20 bg-primary/10 text-primary"}`} aria-hidden="true">
+                          <svg viewBox="0 0 24 24" fill="none" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            {transaction.type === "income" ? (
+                              <><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></>
+                            ) : (
+                              <><path d="M12 20V8"/><path d="m7 13 5-5 5 5"/><path d="M5 4h14"/></>
+                            )}
+                          </svg>
+                        </span>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-text">{transaction.description || formatCategory(transaction.category)}</p>
                           <p className="mt-0.5 text-xs text-muted">{formatCategory(transaction.category)} · {transaction.transaction_date}</p>
                         </div>
                       </div>
-                      <p className={`font-semibold ${transaction.type === "income" ? "text-accent" : "text-primary"}`}>{transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}</p>
+                      <div className={`flex shrink-0 items-baseline gap-2 text-right ${transaction.type === "income" ? "text-accent" : "text-primary"}`}>
+                        <span className="text-[9px] font-bold uppercase tracking-[0.12em]">{transaction.type === "income" ? "Income" : "Expense"}</span>
+                        <span className="font-semibold text-text">{formatAmount(Number(transaction.amount))}</span>
+                      </div>
                     </div>
                   ))}
               </div>

@@ -6,6 +6,8 @@ import { clearToken } from "../lib/auth";
 import { getToken } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { applyMode, getSavedMode, type ColorMode } from "../lib/preferences";
+import CashFlowPet from "./CashFlowPet";
+import CashFlowMark from "./CashFlowMark";
 import {
   addDailyReminder,
   clearNotifications,
@@ -28,10 +30,13 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>(getNotifications);
   const [mode, setMode] = useState<ColorMode>(getSavedMode);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [avatarData, setAvatarData] = useState("");
+  const [petEnabled, setPetEnabled] = useState(() => getDailyReminderSettings().petEnabled);
 
   useEffect(() => setSearch(searchParams.get("search") ?? ""), [searchParams]);
+  useEffect(() => setMobileMenuOpen(false), [location.pathname]);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -47,6 +52,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
 
     const checkDailyReminder = async () => {
       const settings = getDailyReminderSettings();
+      setPetEnabled(settings.petEnabled);
       if (!settings.enabled) return;
 
       const now = new Date();
@@ -166,22 +172,41 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   return (
     <main className="app-shell min-h-screen bg-background text-text lg:flex">
       <a href="#page-content" className="skip-link">Skip to content</a>
-      <aside className="sidebar-shell flex shrink-0 flex-col justify-between border-border/70 bg-surface/90 px-4 py-4 text-text backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-[230px] lg:border-r lg:px-5 lg:py-7">
+      <aside className="sidebar-shell relative z-20 flex shrink-0 flex-col justify-between border-b border-border/70 bg-surface/95 px-4 py-3 text-text backdrop-blur-xl lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-[230px] lg:border-b-0 lg:border-r lg:px-5 lg:py-7">
         <div>
-          <Link to="/dashboard" className="group flex items-center gap-3 rounded-xl px-2 py-2.5">
-            <BrandMark />
-            <span translate="no" className="text-[15px] font-semibold tracking-wide">CashFlow</span>
-          </Link>
-          <p className="mb-2 mt-9 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75">Menu</p>
-          <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-            <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" />
-            <SidebarLink to="/transactions" kind="transactions" label="Transactions" />
-          </nav>
-          <p className="mb-2 mt-8 px-3 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75">General</p>
-          <nav className="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
-            <SidebarLink to="/profile" kind="profile" label="Profile" />
-            <SidebarLink to="/settings" kind="settings" label="Settings" />
-          </nav>
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)} className="group flex min-w-0 items-center gap-3 rounded-xl px-2 py-2.5">
+              <CashFlowMark className="brand-mark border border-accent/25 bg-accent/10 text-accent" size={36} />
+              <span translate="no" className="text-[15px] font-semibold tracking-wide">CashFlow</span>
+            </Link>
+            <button
+              type="button"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:border-accent/50 hover:text-accent lg:hidden"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="size-5">
+                {mobileMenuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+              </svg>
+            </button>
+          </div>
+          <div id="mobile-navigation" className={`${mobileMenuOpen ? "block" : "hidden"} mt-2 border-t border-border/70 pt-2 lg:mt-5 lg:block lg:border-0 lg:pt-0`}>
+            <p className="mb-1 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-9">Menu</p>
+            <nav aria-label="Main navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
+              <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarLink to="/transactions" kind="transactions" label="Transactions" onNavigate={() => setMobileMenuOpen(false)} />
+            </nav>
+            <p className="mb-1 mt-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-8">General</p>
+            <nav aria-label="Account navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
+              <SidebarLink to="/profile" kind="profile" label="Profile" onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarLink to="/settings" kind="settings" label="Settings" onNavigate={() => setMobileMenuOpen(false)} />
+            </nav>
+            <button type="button" className="mt-2 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 text-left text-sm text-muted transition-colors hover:border-border/70 hover:bg-background hover:text-text lg:hidden" onClick={logout}>
+              <NavIcon kind="logout" /> Log out
+            </button>
+          </div>
         </div>
 
         <div className="sidebar-promo mt-5 hidden rounded-2xl border p-4 lg:block">
@@ -189,19 +214,19 @@ export default function PageLayout({ children }: { children: ReactNode }) {
           <p className="mt-5 text-sm font-semibold">Money, in focus</p>
           <p className="mt-1 text-xs leading-5 text-white/55">A clearer picture of your income and spending.</p>
         </div>
-        <button type="button" className="mt-4 flex cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-background hover:text-text" onClick={logout}>
+        <button type="button" className="mt-4 hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-background hover:text-text lg:flex" onClick={logout}>
           <NavIcon kind="logout" /> Log out
         </button>
       </aside>
 
-      <section className="min-w-0 flex-1 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
+      <section className="min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6">
         <div className="mx-auto max-w-[1500px]">
-          <header className={`relative mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/70 bg-surface/90 px-4 py-3 shadow-sm backdrop-blur-xl sm:px-5 ${notificationsOpen ? "z-[130]" : "z-10"}`}>
-            <div className="min-w-[170px]">
-              <p className="flex items-center gap-2 text-lg font-semibold tracking-tight text-text sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""}<span className="welcome-spark" aria-hidden="true"><NavIcon kind="spark" /></span></p>
+          <header className={`relative mb-6 flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-surface/90 px-4 py-4 text-center shadow-sm backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 sm:text-left ${notificationsOpen ? "z-[130]" : "z-10"}`}>
+            <div className="min-w-0 max-w-full sm:min-w-[170px]">
+              <p className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 break-words text-base font-semibold tracking-tight text-text sm:justify-start sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""}<span className="welcome-spark" aria-hidden="true"><NavIcon kind="spark" /></span></p>
               <p className="mt-0.5 text-xs text-muted">{subtitle}</p>
             </div>
-            <div className="flex flex-1 items-center justify-end gap-2 sm:gap-3">
+            <div className="flex w-full items-center justify-center gap-2 sm:w-auto sm:flex-1 sm:justify-end sm:gap-3">
               <form onSubmit={submitSearch} className="relative hidden w-full max-w-[310px] sm:block">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"><NavIcon kind="search" /></span>
                 <input name="transaction-search" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transactions…" aria-label="Search transactions" className="w-full rounded-xl border border-border bg-background px-10 py-2.5 text-sm text-text transition-colors placeholder:text-muted/65 focus:border-accent focus:ring-2 focus:ring-accent/20" />
@@ -258,16 +283,13 @@ export default function PageLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </section>
+      {petEnabled && <CashFlowPet />}
     </main>
   );
 }
 
-function SidebarLink({ to, kind, label }: { to: string; kind: "dashboard" | "transactions" | "profile" | "settings"; label: string }) {
-  return <NavLink to={to} className={({ isActive }) => `sidebar-link group/sidebar relative flex items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
-}
-
-function BrandMark() {
-  return <span className="brand-mark flex size-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-accent"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" className="size-5"><circle cx="12" cy="12" r="9"/><path d="M7 12h10M9 9h6M9 15h6"/><path d="M12 3v2m0 14v2"/></svg></span>;
+function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
+  return <NavLink to={to} onClick={onNavigate} className={({ isActive }) => `sidebar-link group/sidebar relative flex w-full shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
 }
 
 function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {

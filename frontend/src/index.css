@@ -100,7 +100,7 @@ html {
 }
 
 body {
-  min-width: 320px;
+  min-width: 280px;
   margin: 0;
   background: var(--color-background);
   color: var(--color-text);
@@ -332,6 +332,170 @@ a {
   box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 30%, transparent);
   transition: transform 240ms cubic-bezier(.2,.8,.2,1), box-shadow 240ms ease, background-color 240ms ease;
 }
+
+.cashflow-mark {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent) 24%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 16%, var(--color-background)));
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 16%, transparent), 0 6px 22px color-mix(in srgb, var(--color-accent) 20%, transparent);
+}
+
+.cashflow-mark-node {
+  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-text) 70%, transparent));
+}
+
+.startup-splash {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  overflow: hidden;
+  place-items: center;
+  background: var(--color-background);
+  opacity: 1;
+  transition: opacity 300ms ease, visibility 300ms ease;
+}
+
+.startup-splash::before {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--color-accent) 17%, transparent), transparent 22rem);
+  content: "";
+}
+
+.startup-splash.is-leaving {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.startup-logo-lockup {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+  animation: startup-lockup-in 680ms cubic-bezier(.18,.82,.24,1) both;
+}
+
+.startup-logo-mark {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  box-shadow: 0 0 0 9px color-mix(in srgb, var(--color-accent) 5%, transparent), 0 0 45px color-mix(in srgb, var(--color-accent) 22%, transparent);
+  animation: startup-mark-arrive 780ms cubic-bezier(.16,.88,.26,1) both, startup-mark-glow 1500ms 650ms ease-in-out infinite alternate;
+}
+
+.startup-logo-mark::after {
+  position: absolute;
+  inset: -30% auto -30% -60%;
+  width: 36%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, white 34%, transparent), transparent);
+  content: "";
+  pointer-events: none;
+  transform: skewX(-24deg);
+  animation: startup-mark-sheen 850ms 700ms ease-out both;
+}
+
+.startup-logo-mark .cashflow-mark-ring {
+  stroke-dasharray: 78;
+  stroke-dashoffset: 78;
+  animation: startup-draw-ring 750ms 180ms cubic-bezier(.32,.75,.2,1) forwards;
+}
+
+.startup-logo-mark .cashflow-mark-chart {
+  stroke-dasharray: 62;
+  stroke-dashoffset: 62;
+  animation: startup-draw-chart 580ms 590ms cubic-bezier(.2,.8,.2,1) forwards;
+}
+
+.startup-logo-mark .cashflow-mark-node {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: startup-node-pop 260ms 1080ms cubic-bezier(.2,.9,.3,1.5) forwards;
+}
+
+.startup-wordmark {
+  display: flex;
+  color: var(--color-text);
+  font-size: clamp(1.65rem, 5vw, 2rem);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  animation: startup-word-reveal 520ms 480ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.startup-wordmark-flow {
+  background: linear-gradient(100deg, var(--color-accent), var(--color-primary));
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--color-accent) 24%, transparent));
+}
+
+.startup-orbit {
+  position: absolute;
+  width: 270px;
+  aspect-ratio: 1;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
+  border-radius: 50%;
+  animation: startup-orbit-spin 3.8s linear infinite;
+}
+
+.startup-orbit::before,
+.startup-orbit::after {
+  position: absolute;
+  width: 7px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 75%, transparent);
+  content: "";
+}
+
+.startup-orbit::before { top: 18%; left: 14%; }
+.startup-orbit::after { right: 9%; bottom: 25%; width: 5px; background: var(--color-accent); }
+
+.startup-orbit-two {
+  width: 326px;
+  border-color: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  animation-direction: reverse;
+  animation-duration: 5.4s;
+}
+
+.startup-orbit-two::before,
+.startup-orbit-two::after {
+  width: 4px;
+  background: var(--color-accent);
+}
+
+@keyframes startup-lockup-in {
+  from { opacity: 0; transform: translateY(12px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes startup-mark-glow {
+  from { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent) 4%, transparent), 0 0 26px color-mix(in srgb, var(--color-accent) 18%, transparent); }
+  to { box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-primary) 6%, transparent), 0 0 48px color-mix(in srgb, var(--color-primary) 32%, transparent); }
+}
+
+@keyframes startup-mark-arrive {
+  0% { opacity: 0; transform: scale(.72) rotate(-14deg); }
+  72% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+@keyframes startup-mark-sheen {
+  to { left: 130%; }
+}
+
+@keyframes startup-draw-ring { to { stroke-dashoffset: 0; } }
+@keyframes startup-draw-chart { to { stroke-dashoffset: 0; } }
+@keyframes startup-node-pop { to { opacity: 1; transform: scale(1); } }
+@keyframes startup-word-reveal {
+  from { opacity: 0; clip-path: inset(0 0 100%); transform: translateY(8px); }
+  to { opacity: 1; clip-path: inset(0 0 0); transform: translateY(0); }
+}
+@keyframes startup-orbit-spin { to { transform: rotate(360deg); } }
 
 .group:has(.brand-mark):hover .brand-mark {
   transform: rotate(-8deg) scale(1.08);
@@ -609,6 +773,135 @@ a {
 
 .notification-settings-card {
   background-image: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 28rem);
+}
+
+.pet-trigger {
+  min-height: 54px;
+  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  box-shadow: 0 10px 32px color-mix(in srgb, var(--color-background) 48%, transparent), 0 0 24px color-mix(in srgb, var(--color-accent) 10%, transparent);
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1), border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.pet-trigger:hover,
+.pet-trigger.is-open {
+  border-color: color-mix(in srgb, var(--color-accent) 62%, var(--color-border));
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--color-background) 48%, transparent), 0 0 30px color-mix(in srgb, var(--color-accent) 20%, transparent);
+  transform: translateY(-2px);
+}
+
+.pet-character {
+  display: inline-flex;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--color-accent) 18%, transparent));
+  animation: pet-idle-float 3.4s ease-in-out infinite;
+  transition: transform 220ms cubic-bezier(.2,.8,.2,1), filter 220ms ease;
+}
+
+.pet-trigger:hover .pet-character,
+.pet-trigger.is-open .pet-character {
+  filter: drop-shadow(0 5px 13px color-mix(in srgb, var(--color-primary) 34%, transparent));
+  transform: rotate(-5deg) scale(1.08);
+}
+
+.pet-body {
+  fill: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+  stroke: color-mix(in srgb, var(--color-accent) 75%, var(--color-primary));
+  stroke-width: 2.1;
+}
+
+.pet-fin {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pet-eye { fill: var(--color-text); }
+.pet-eyes { transform-box: fill-box; transform-origin: center; animation: pet-blink 5s 1s infinite; }
+.pet-smile { stroke: var(--color-text); stroke-width: 2; stroke-linecap: round; }
+.pet-cheek { stroke: var(--color-primary); stroke-width: 2.3; stroke-linecap: round; opacity: .78; }
+.pet-curve { stroke: var(--color-accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.pet-curve-dot { fill: var(--color-primary); }
+
+.pet-trigger-character {
+  width: 42px;
+  height: 42px;
+}
+
+.pet-popover-character {
+  width: 40px;
+  height: 40px;
+  animation-duration: 4s;
+}
+
+.pet-popover {
+  border-color: color-mix(in srgb, var(--color-accent) 32%, var(--color-border));
+  background: color-mix(in srgb, var(--color-surface) 96%, var(--color-background));
+  box-shadow: 0 22px 70px color-mix(in srgb, var(--color-background) 68%, transparent), 0 0 32px color-mix(in srgb, var(--color-accent) 13%, transparent);
+  transform-origin: bottom right;
+  animation: pet-pop-in 180ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.pet-action:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.pet-trigger-dot {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-chart-3) 58%, transparent);
+  animation: pet-status-pulse 2.5s ease-in-out infinite;
+}
+
+@media (max-width: 640px) {
+  .cashflow-pet {
+    right: 0.75rem;
+    bottom: 0.75rem;
+  }
+
+  .pet-trigger {
+    width: 46px;
+    min-height: 46px;
+    justify-content: center;
+    padding: 0.25rem;
+  }
+
+  .pet-trigger > span:not(.pet-trigger-character) {
+    display: none;
+  }
+
+  .pet-trigger-character {
+    width: 34px;
+    height: 34px;
+  }
+
+  #page-content {
+    padding-bottom: 3.5rem;
+  }
+}
+
+@keyframes pet-idle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.5px); }
+}
+
+@keyframes pet-blink {
+  0%, 43%, 47%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(.12); }
+}
+
+@keyframes pet-pop-in {
+  from { opacity: 0; transform: translateY(7px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pet-status-pulse {
+  0%, 100% { opacity: .65; box-shadow: 0 0 6px color-mix(in srgb, var(--color-chart-3) 36%, transparent); }
+  50% { opacity: 1; box-shadow: 0 0 12px color-mix(in srgb, var(--color-chart-3) 70%, transparent); }
 }
 
 @keyframes notification-open {

@@ -111,6 +111,15 @@ export default function TransactionsPage() {
     loadSummary().catch((err: Error) => toast.error(err.message));
   }, [loadSummary]);
 
+  useEffect(() => {
+    if (!showForm) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [showForm]);
+
   const unchangedPutFields =
     editingTransaction === null
       ? []
@@ -367,7 +376,7 @@ export default function TransactionsPage() {
 
   return (
     <PageLayout>
-        <div className="transaction-heading flex flex-wrap items-end justify-between gap-5 rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
+        <div className="transaction-heading flex min-w-0 flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:gap-5 sm:p-8">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
             Account activity
@@ -413,30 +422,30 @@ export default function TransactionsPage() {
 
       {showForm && (
         <div
-          role={editingTransaction ? "dialog" : undefined}
-          aria-modal={editingTransaction ? true : undefined}
-          aria-label={editingTransaction ? "Edit transaction" : undefined}
-          className={editingTransaction ? "fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6" : "mt-6"}
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingTransaction ? "Edit transaction" : "Add transaction"}
+          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-6"
         >
-          {editingTransaction && <button type="button" aria-label="Close edit transaction" onClick={closeForm} disabled={saving} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm disabled:cursor-wait" />}
+          <button type="button" aria-label="Close transaction form" onClick={closeForm} disabled={saving} className="absolute inset-0 cursor-default bg-black/70 backdrop-blur-sm disabled:cursor-wait" />
           <form
             noValidate
             onSubmit={saveTransaction}
-            className={`relative z-10 grid gap-5 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:grid-cols-2 sm:p-7 ${editingTransaction ? "themed-scrollbar max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl overflow-y-auto overscroll-contain shadow-2xl" : ""}`}
+            className="themed-scrollbar relative z-10 grid max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl gap-5 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-surface p-5 shadow-2xl sm:grid-cols-2 sm:p-7"
           >
           <div className="flex items-start justify-between gap-3 sm:col-span-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
                 {editingTransaction ? "Editing" : "Adding"}
               </p>
-              <h2 className="mt-1 text-2xl font-bold tracking-tight text-text">
+              <h2 id="transaction-form-title" className="mt-1 text-2xl font-bold tracking-tight text-text">
                 {editingTransaction ? "Edit transaction" : "New transaction"}
               </h2>
               <p className="mt-1 text-sm text-muted">
                 Add the details below and keep your history up to date.
               </p>
             </div>
-            {editingTransaction && <button type="button" aria-label="Close edit form" onClick={closeForm} disabled={saving} className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/60 hover:bg-accent/10 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50">×</button>}
+            <button type="button" aria-label="Close transaction form" onClick={closeForm} disabled={saving} className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/60 hover:bg-accent/10 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50">×</button>
           </div>
 
           {editingTransaction && (
@@ -795,13 +804,19 @@ export default function TransactionsPage() {
               <div className="flex min-w-0 items-start gap-4">
                 <span
                   aria-hidden="true"
-                  className={`mt-1 flex size-10 shrink-0 items-center justify-center rounded-xl text-xl font-bold leading-none ${
+                  className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl border ${
                     transaction.type === "income"
-                      ? "bg-accent/15 text-accent"
-                      : "bg-primary/15 text-primary"
+                      ? "border-accent/20 bg-accent/10 text-accent"
+                      : "border-primary/20 bg-primary/10 text-primary"
                   }`}
                 >
-                  {transaction.type === "income" ? "+" : "−"}
+                  <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    {transaction.type === "income" ? (
+                      <><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></>
+                    ) : (
+                      <><path d="M12 20V8"/><path d="m7 13 5-5 5 5"/><path d="M5 4h14"/></>
+                    )}
+                  </svg>
                 </span>
 
                 <div className="min-w-0">
@@ -823,16 +838,16 @@ export default function TransactionsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <p
-                  className={`mr-2 font-bold ${
+                <div
+                  className={`mr-auto flex items-baseline gap-2 sm:mr-2 sm:block sm:text-right ${
                     transaction.type === "income"
                       ? "text-accent"
                       : "text-primary"
                   }`}
                 >
-                  {transaction.type === "income" ? "+" : "−"}
-                  {formatAmount(Number(transaction.amount))}
-                </p>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
+                  <span className="text-base font-bold text-text">{formatAmount(Number(transaction.amount))}</span>
+                </div>
 
                 <button
                   type="button"
