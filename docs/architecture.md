@@ -15,6 +15,7 @@ Cashflow/
 │   │   ├── core/
 │   │   │   ├── dependencies.py
 │   │   │   ├── email.py
+│   │   │   ├── errors.py
 │   │   │   └── security.py
 │   │   ├── models/
 │   │   │   ├── password_reset.py
@@ -60,10 +61,11 @@ CashFlow uses a React and TypeScript frontend that communicates with a FastAPI R
 - `core/dependencies.py` provides database sessions and verifies the authenticated user from a JWT.
 - `core/security.py` hashes passwords and reset tokens and creates or verifies access tokens.
 - `core/email.py` delivers reset links to the local backend log or through configured SMTP.
+- `core/errors.py` registers shared handlers for HTTP errors, request validation errors, and unexpected server errors.
 - `models/` defines the SQLAlchemy database tables.
 - `schemas/` defines Pydantic request and response shapes.
 - `database.py` configures the PostgreSQL engine and SQLAlchemy sessions.
-- `main.py` creates the FastAPI application, configures local frontend CORS, registers routers, and exposes the health check.
+- `main.py` creates the FastAPI application, configures local frontend CORS, registers shared error handlers and routers, and exposes the health check.
 
 ### Frontend modules
 
@@ -147,6 +149,24 @@ These endpoints require authentication:
 - `GET /dashboard/summary` returns the current user's total income, expenses, and balance.
 
 Interactive API documentation is available at `/docs` while the backend is running.
+
+### Error responses
+
+API errors use a consistent JSON envelope with `detail`, a stable `code`, and an `errors` array. Validation errors return HTTP `422` and include field locations, messages, and error types in `errors`; submitted values are not echoed. HTTP errors retain their status code and headers. Unexpected server errors return a generic message while the exception details are written to the backend log.
+
+```json
+{
+  "detail": "Request validation failed.",
+  "code": "validation_error",
+  "errors": [
+    {
+      "location": ["body", "amount"],
+      "message": "Input should be greater than 0",
+      "type": "greater_than"
+    }
+  ]
+}
+```
 
 ## Database Migrations
 

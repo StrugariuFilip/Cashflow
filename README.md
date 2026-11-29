@@ -100,7 +100,7 @@ Cashflow/
 │   ├── alembic.ini
 │   ├── app/
 │   │   ├── api/                 # auth, users, transactions, dashboard
-│   │   ├── core/                # configuration helpers, email, security, dependencies
+│   │   ├── core/                # dependencies, email, errors, and security
 │   │   ├── models/              # users, transactions, password reset tokens
 │   │   ├── schemas/             # Pydantic request and response schemas
 │   │   ├── database.py
@@ -231,7 +231,8 @@ Requests for another user's transaction return **404**.
 - Password-reset tokens are one-time, expire after 30 minutes, and are stored hashed. Completing a reset invalidates existing sessions.
 - Transaction and profile endpoints identify the user from the JWT and limit database operations to that user.
 - Pydantic schemas validate API inputs; transaction and avatar uploads also have backend validation.
-- The backend returns JSON errors with appropriate HTTP status codes. The frontend displays form feedback and notifications.
+- API errors use a consistent JSON envelope: `detail`, a stable `code`, and an `errors` array. Validation details omit submitted values; unexpected failures are logged and return a generic message.
+- The frontend displays form feedback and notifications.
 - Keep `backend/.env` and its secret values out of Git; commit only the placeholder `.env.example` if needed.
 
 ---
@@ -247,9 +248,9 @@ Requests for another user's transaction return **404**.
 | Transaction CRUD and validated forms | ✅ |
 | Dashboard totals and reports | ✅ |
 | Profile details and profile photo | ✅ |
-| Responsive interface and consistent UI feedback | 🟡 |
-| _Optional:_ filter by category or date range | ⬜ |
-| _Optional:_ CSV export | ⬜ |
+| Responsive interface, loading/empty/error states, and consistent API errors | ✅ |
+| _Optional:_ filter by category or date range | 🟡 |
+| _Optional:_ CSV export | 🟡 |
 | _Optional:_ charts and category colors | ✅ |
 
 ✅ complete · 🟡 in progress · ⬜ planned
@@ -264,8 +265,8 @@ Requests for another user's transaction return **404**.
 | M2 | Authentication | Registration, login, Argon2, JWT, protected routes, and session expiry | ✅ |
 | M3 | Transactions | CRUD, per-user access, validation, history, and forms | ✅ |
 | M4 | Dashboard | Totals, balance, recent activity, comparisons, category spending, and charts | ✅ |
-| M5 | UI/UX and Responsiveness | Responsive pages, loading/empty/error states, messages, and confirmations | 🟡 |
-| M6 | Optional Features | Category/date filters and CSV export | ⬜ |
+| M5 | UI/UX and Responsiveness | Responsive pages, loading/empty/error states, messages, confirmations, and consistent API errors | ✅ |
+| M6 | Optional Features | Category/date filters and CSV export | 🟡 |
 | M7 | Quality and Delivery | Automated tests, CI, Docker Compose, and final documentation | ⬜ |
 | M8 | Budgets and Goals | Category budgets, progress, and savings goals | ⬜ |
 | M9 | Recurring Transactions | Scheduled transactions, reminders, and duplicate prevention | ⬜ |

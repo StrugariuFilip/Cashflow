@@ -1,12 +1,18 @@
+import logging
+
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
+
 from app.database import engine
 from app.api.routes import router
 from app.api.auth import router as auth_router
 from app.api.users import router as users_router
+from app.core.errors import register_error_handlers
 from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(title="CashFlow API")
+logger = logging.getLogger(__name__)
+register_error_handlers(app)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -25,8 +31,9 @@ def health_check():
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         return {"status": "ok", "database": "connected"}
-    except Exception:
+    except Exception as exc:
+        logger.exception("Health check failed")
         raise HTTPException(
             status_code=503,
-            detail={"status": "error", "database": "unavailable"},
-        )
+            detail="Database is unavailable.",
+        ) from exc
