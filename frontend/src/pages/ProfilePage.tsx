@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
+import PageState from "../components/PageState";
 import { API_URL } from "../lib/api";
 import { clearToken, getToken } from "../lib/auth";
 
@@ -21,6 +22,8 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [savingPhoto, setSavingPhoto] = useState(false);
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
@@ -33,6 +36,8 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError("");
     fetch(`${API_URL}/api/v1/users/me`, {
       headers: { Authorization: `Bearer ${getToken()}` },
     })
@@ -50,11 +55,11 @@ export default function ProfilePage() {
         setLastNameDraft(data.last_name);
       })
       .catch((error: unknown) => {
-        if (active) toast.error(error instanceof Error ? error.message : "Could not load your profile.");
+        if (active) setLoadError(error instanceof Error ? error.message : "Could not load your profile.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [reloadKey]);
 
   useEffect(() => {
     if (!previewUrl) return;
@@ -196,7 +201,18 @@ export default function ProfilePage() {
         <h1 className="mt-1 text-3xl font-bold tracking-tight text-text">Profile</h1>
         <p className="mt-1.5 text-sm text-muted">Manage your personal details and profile photo.</p>
       </header>
-      <div className="space-y-5">
+      {loading && <PageState kind="loading" title="Loading your profile" message="Fetching your account details…" />}
+      {!loading && loadError && (
+        <PageState
+          kind="error"
+          title="Your profile could not be loaded"
+          message={loadError}
+          actionLabel="Try again"
+          onAction={() => setReloadKey((current) => current + 1)}
+        />
+      )}
+      {!loading && !loadError && !profile && <PageState kind="empty" title="No profile information available" message="Your account details could not be found." />}
+      <div className={`${loading || loadError || !profile ? "hidden" : ""} space-y-5`}>
         <section className="profile-identity-card relative min-w-0 overflow-hidden rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 items-center gap-5">

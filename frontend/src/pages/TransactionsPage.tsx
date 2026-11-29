@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
 import DatePicker from "../components/DatePicker";
+import PageState from "../components/PageState";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import {
@@ -34,6 +35,8 @@ export default function TransactionsPage() {
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
   const [loadingList, setLoadingList] = useState(true);
+  const [listError, setListError] = useState("");
+  const [summaryError, setSummaryError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -89,6 +92,7 @@ export default function TransactionsPage() {
   }, [page, filter, searchQuery]);
 
   const loadSummary = useCallback(async () => {
+    setSummaryError("");
     const response = await fetch(`${API_URL}/api/v1/dashboard/summary`, {
       headers: { Authorization: `Bearer ${getToken()}` },
     });
@@ -98,8 +102,9 @@ export default function TransactionsPage() {
 
   useEffect(() => {
     setLoadingList(true);
+    setListError("");
     loadTransactions()
-      .catch((err: Error) => toast.error(err.message))
+      .catch((err: unknown) => setListError(err instanceof Error ? err.message : "Could not load transactions."))
       .finally(() => setLoadingList(false));
   }, [loadTransactions]);
 
@@ -108,7 +113,7 @@ export default function TransactionsPage() {
   }, [searchQuery]);
 
   useEffect(() => {
-    loadSummary().catch((err: Error) => toast.error(err.message));
+    loadSummary().catch((err: unknown) => setSummaryError(err instanceof Error ? err.message : "Could not load the account summary."));
   }, [loadSummary]);
 
   useEffect(() => {
@@ -401,6 +406,17 @@ export default function TransactionsPage() {
           </button>
         )}
       </div>
+
+      {summaryError && (
+        <PageState
+          kind="error"
+          title="The account summary could not be loaded"
+          message={summaryError}
+          actionLabel="Retry summary"
+          onAction={() => { void loadSummary().catch((err: unknown) => setSummaryError(err instanceof Error ? err.message : "Could not load the account summary.")); }}
+          className="mt-4"
+        />
+      )}
 
         <section className="mt-5 grid gap-3 sm:grid-cols-3">
         <OverviewCard
@@ -786,17 +802,31 @@ export default function TransactionsPage() {
         </div>
 
         <div className="mt-4 space-y-3">
-          {loadingList && <p className="text-muted">Loading transactions…</p>}
+          {loadingList && <PageState kind="loading" title="Loading transactions" message="Fetching this page of your activity…" />}
 
-          {!loadingList && transactions.length === 0 && (
-            <p className="rounded-2xl border border-border/50 bg-surface p-6 text-muted">
-              {filter === "all"
-                ? "There are no transactions in this account."
-                : "No transactions match the selected filter."}
-            </p>
+          {!loadingList && listError && (
+            <PageState
+              kind="error"
+              title="Transactions could not be loaded"
+              message={listError}
+              actionLabel="Try again"
+              onAction={() => {
+                setLoadingList(true);
+                setListError("");
+                loadTransactions().catch((err: unknown) => setListError(err instanceof Error ? err.message : "Could not load transactions.")).finally(() => setLoadingList(false));
+              }}
+            />
           )}
 
-          {transactions.map((transaction) => (
+          {!loadingList && !listError && transactions.length === 0 && (
+            <PageState
+              kind="empty"
+              title={filter === "all" ? "No transactions yet" : "No matching transactions"}
+              message={filter === "all" ? "Add your first transaction to start building your financial history." : "Try another type filter or adjust your search."}
+            />
+          )}
+
+          {!loadingList && !listError && transactions.map((transaction) => (
             <article
               key={transaction.id}
               className="transaction-row group/row relative flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 transition duration-200 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5"
@@ -846,7 +876,9 @@ export default function TransactionsPage() {
                   }`}
                 >
                   <span className="text-[10px] font-bold uppercase tracking-[0.12em] sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
-                  <span className="text-base font-bold text-text">{formatAmount(Number(transaction.amount))}</span>
+                  <span className="text-base font-bold text-text">
+                    {transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}
+                  </span>
                 </div>
 
                 <button
@@ -869,7 +901,7 @@ export default function TransactionsPage() {
           ))}
         </div>
 
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <div className={`${listError ? "hidden" : ""} mt-6 flex flex-wrap items-center justify-between gap-3`}>
           <p className="text-sm text-muted">
             Page {totalPages === 0 ? 0 : page} of {totalPages}
           </p>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
 import CashFlowMark from "../components/CashFlowMark";
+import PageState from "../components/PageState";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import { formatCategory, getCategoryGroup } from "../lib/categories";
@@ -55,6 +55,28 @@ function formatAmount(amount: number) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number.isFinite(amount) ? amount : 0);
+}
+
+function getCategoryChipStyle(category: string) {
+  const group = getCategoryGroup(category);
+  const colorByGroup: Record<string, string> = {
+    Home: "var(--color-category-1)",
+    Food: "var(--color-category-2)",
+    Transport: "var(--color-category-3)",
+    Personal: "var(--color-category-4)",
+    Leisure: "var(--color-category-5)",
+    Work: "var(--color-category-6)",
+    Investments: "var(--color-category-1)",
+    "Rental income": "var(--color-category-3)",
+    "Gifts & rewards": "var(--color-category-5)",
+    Other: "var(--color-category-6)",
+  };
+  const color = colorByGroup[group] ?? "var(--color-muted)";
+  return {
+    color,
+    borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${color} 12%, var(--color-background))`,
+  };
 }
 
 async function fetchJson<T>(url: string): Promise<T> {
@@ -295,6 +317,8 @@ export default function DashboardPage() {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
   const [overviewMode, setOverviewMode] = useState<OverviewMode>("yearly");
@@ -310,28 +334,29 @@ export default function DashboardPage() {
   const [hoveredCategoryName, setHoveredCategoryName] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
     async function loadDashboard() {
+      setLoading(true);
+      setLoadError("");
       try {
         const [summaryData, transactionsData] = await Promise.all([
           fetchJson<Summary>(`${API_URL}/api/v1/dashboard/summary`),
           fetchJson<Transaction[]>(`${API_URL}/api/v1/transactions`),
         ]);
 
+        if (!active) return;
         setSummary(summaryData);
         setTransactions(transactionsData);
       } catch (err) {
-        toast.error(
-          err instanceof Error
-            ? err.message
-            : "Could not load the dashboard.",
-        );
+        if (active) setLoadError(err instanceof Error ? err.message : "Could not load the dashboard.");
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
-    loadDashboard();
-  }, []);
+    void loadDashboard();
+    return () => { active = false; };
+  }, [reloadKey]);
 
   const years = Array.from(
     new Set(
@@ -457,9 +482,20 @@ export default function DashboardPage() {
 
   return (
     <PageLayout>
-      {loading && <p className="mt-8 text-muted">Loading dashboard…</p>}
+      {loading && <PageState kind="loading" title="Loading your dashboard" message="Gathering your latest totals and activity…" className="mt-8" />}
 
-      {!loading && summary && (
+      {!loading && loadError && (
+        <PageState
+          kind="error"
+          title="Your dashboard could not be loaded"
+          message={loadError}
+          actionLabel="Try again"
+          onAction={() => setReloadKey((current) => current + 1)}
+          className="mt-8"
+        />
+      )}
+
+      {!loading && !loadError && summary && (
         <>
           <section
             className="dashboard-hero relative isolate mb-7 min-w-0 overflow-hidden rounded-[30px] border border-border/80 px-4 py-5 shadow-2xl shadow-black/20 sm:px-9 sm:py-9 xl:px-11"
@@ -746,9 +782,13 @@ export default function DashboardPage() {
               </p>
 
               {expenseCategories.length === 0 ? (
-                <p className="mt-8 text-sm text-muted">
-                  No expenses were recorded for {periodLabel}.
-                </p>
+                <PageState
+                  kind="empty"
+                  title="No category spending yet"
+                  message={`No expenses were recorded for ${periodLabel}.`}
+                  compact
+                  className="mt-5"
+                />
               ) : (
                 <div className="mt-6 flex flex-col items-center gap-6 sm:flex-row lg:flex-col xl:flex-row">
                   <div
@@ -860,17 +900,23 @@ export default function DashboardPage() {
               <Link to="/transactions" className="rounded-xl px-3 py-2 text-sm font-semibold text-accent transition hover:bg-accent/10">See all</Link>
             </div>
             {transactions.length === 0 ? (
-              <p className="mt-5 rounded-2xl border border-border/60 bg-background/60 p-5 text-sm text-muted">No transactions yet. Add one to see it here.</p>
+              <PageState
+                kind="empty"
+                title="No recent transactions"
+                message="Add a transaction and it will appear in your activity feed."
+                compact
+                className="mt-4"
+              />
             ) : (
-              <div className="mt-4 divide-y divide-border/70">
+              <div className="mt-5 grid gap-3">
                 {[...transactions]
                   .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id)
                   .slice(0, 5)
                   .map((transaction) => (
-                    <div key={transaction.id} className="flex flex-wrap items-center justify-between gap-3 py-3.5 first:pt-1 last:pb-1">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className={`flex size-9 shrink-0 items-center justify-center rounded-xl border ${transaction.type === "income" ? "border-accent/20 bg-accent/10 text-accent" : "border-primary/20 bg-primary/10 text-primary"}`} aria-hidden="true">
-                          <svg viewBox="0 0 24 24" fill="none" className="size-[18px]" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <article key={transaction.id} className="transaction-row group/row relative flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-surface p-4 transition duration-200 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                      <div className="flex min-w-0 items-start gap-4">
+                        <span aria-hidden="true" className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl border ${transaction.type === "income" ? "border-accent/20 bg-accent/10 text-accent" : "border-primary/20 bg-primary/10 text-primary"}`}>
+                          <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                             {transaction.type === "income" ? (
                               <><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></>
                             ) : (
@@ -879,15 +925,26 @@ export default function DashboardPage() {
                           </svg>
                         </span>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-text">{transaction.description || formatCategory(transaction.category)}</p>
-                          <p className="mt-0.5 text-xs text-muted">{formatCategory(transaction.category)} · {transaction.transaction_date}</p>
+                          <p className="truncate font-semibold text-text">{transaction.description || transaction.category}</p>
+                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                            <span className="rounded-full border px-2.5 py-1 font-medium" style={getCategoryChipStyle(transaction.category)}>
+                              {formatCategory(transaction.category)}
+                            </span>
+                            <time className="text-muted/80" dateTime={transaction.transaction_date}>
+                              {new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${transaction.transaction_date}T12:00:00`))}
+                            </time>
+                          </div>
                         </div>
                       </div>
-                      <div className={`flex shrink-0 items-baseline gap-2 text-right ${transaction.type === "income" ? "text-accent" : "text-primary"}`}>
-                        <span className="text-[9px] font-bold uppercase tracking-[0.12em]">{transaction.type === "income" ? "Income" : "Expense"}</span>
-                        <span className="font-semibold text-text">{formatAmount(Number(transaction.amount))}</span>
+                      <div className={`flex flex-wrap items-center gap-2 sm:justify-end ${transaction.type === "income" ? "text-accent" : "text-primary"}`}>
+                        <div className="mr-auto flex items-baseline gap-2 sm:mr-2 sm:block sm:text-right">
+                          <span className="text-[10px] font-bold uppercase tracking-[0.12em] sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
+                          <span className="text-base font-bold text-text">
+                            {transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}
+                          </span>
+                        </div>
                       </div>
-                    </div>
+                    </article>
                   ))}
               </div>
             )}
