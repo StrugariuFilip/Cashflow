@@ -8,7 +8,7 @@ export type DailyReminderSettings = {
 
 export type AppNotification = {
   id: string;
-  kind: "daily-reminder" | "goal-completed" | "budget-overrun";
+  kind: "daily-reminder" | "goal-completed" | "goal-deadline" | "budget-overrun";
   title: string;
   message: string;
   createdAt: string;
@@ -118,6 +118,48 @@ export function addGoalCompletedNotification(goalId: number, title: string) {
     readAt: null,
   });
   return true;
+}
+
+export function getGoalDeadlineReminderSettings(): Record<string, boolean> {
+  return readJson<Record<string, boolean>>(storageKey("goal-deadline-reminders"), {});
+}
+
+export function isGoalDeadlineReminderEnabled(goalId: number) {
+  return getGoalDeadlineReminderSettings()[String(goalId)] !== false;
+}
+
+export function saveGoalDeadlineReminderSettings(settings: Record<string, boolean>) {
+  writeJson(storageKey("goal-deadline-reminders"), settings);
+  window.dispatchEvent(new Event("cashflow:notification-settings-updated"));
+}
+
+export function addGoalDeadlineReminder(goalId: number, title: string, targetDate: string, milestoneDays: 30 | 7 | 3, daysRemaining: number) {
+  if (!getNotificationsEnabled()) return false;
+  const id = `goal-deadline:${goalId}:${targetDate}:${milestoneDays}`;
+  const sentIds = readJson<string[]>(storageKey("goal-deadline-reminders-sent"), []);
+  if (sentIds.includes(id)) return false;
+
+  const milestoneLabel = milestoneDays === 30 ? "one month" : milestoneDays === 7 ? "one week" : "three days";
+  const notification: AppNotification = {
+    id,
+    kind: "goal-deadline",
+    title: `Savings goal due in ${milestoneLabel}`,
+    message: `${title} is due ${daysRemaining === 0 ? "today" : `in ${daysRemaining} ${daysRemaining === 1 ? "day" : "days"}`}.`,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  };
+  const notifications = getNotifications();
+  saveNotifications([notification, ...notifications].slice(0, 30));
+  writeJson(storageKey("goal-deadline-reminders-sent"), [...sentIds, id].slice(-200));
+  return true;
+}
+
+export function getDaysUntilDate(targetDate: string, now = new Date()) {
+  const [year, month, day] = targetDate.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const target = Date.UTC(year, month - 1, day);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86_400_000);
 }
 
 export function addBudgetOverrunNotification(transactionId: number, category: string, amount: string) {

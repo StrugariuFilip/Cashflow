@@ -10,11 +10,14 @@ import CashFlowPet from "./CashFlowPet";
 import CashFlowMark from "./CashFlowMark";
 import {
   addDailyReminder,
+  addGoalDeadlineReminder,
   clearNotifications,
   dismissNotification,
   getDailyReminderSettings,
   getNotificationsEnabled,
   getNotifications,
+  getDaysUntilDate,
+  isGoalDeadlineReminderEnabled,
   hasSentReminderToday,
   markAllNotificationsRead,
   markReminderSent,
@@ -52,6 +55,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let checkingReminder = false;
+    let checkingGoalReminders = false;
 
     const checkDailyReminder = async () => {
       const settings = getDailyReminderSettings();
@@ -84,10 +88,36 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       }
     };
 
+    const checkGoalDeadlineReminders = async () => {
+      if (!getNotificationsEnabled() || checkingGoalReminders) return;
+      checkingGoalReminders = true;
+      try {
+        const response = await fetch(`${API_URL}/api/v1/goals`, {
+          headers: { Authorization: `Bearer ${getToken()}` },
+        });
+        if (!response.ok) return;
+        const goals = await response.json() as { id: number; title: string; target_date: string | null; progress_percentage: number }[];
+        for (const goal of goals) {
+          if (!goal.target_date || goal.progress_percentage >= 100 || !isGoalDeadlineReminderEnabled(goal.id)) continue;
+          const daysRemaining = getDaysUntilDate(goal.target_date);
+          if (daysRemaining === null || daysRemaining < 0) continue;
+          const milestone = daysRemaining <= 3 ? 3 : daysRemaining <= 7 ? 7 : daysRemaining <= 30 ? 30 : null;
+          if (milestone && addGoalDeadlineReminder(goal.id, goal.title, goal.target_date, milestone, daysRemaining)) {
+            toast(daysRemaining === 0 ? `“${goal.title}” is due today.` : `“${goal.title}” is due in ${daysRemaining} ${daysRemaining === 1 ? "day" : "days"}.`);
+          }
+        }
+      } catch {
+        // Retry on the next interval or when the user returns to the app.
+      } finally {
+        checkingGoalReminders = false;
+      }
+    };
+
     const refreshNotifications = () => setNotifications(getNotifications());
     const refreshReminderSettings = () => {
       setNotificationsEnabledState(getNotificationsEnabled());
       void checkDailyReminder();
+      void checkGoalDeadlineReminders();
     };
     const resolveReminderForTransaction = (event: Event) => {
       const transactionDate = (event as CustomEvent<string>).detail;
@@ -95,17 +125,21 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       const today = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
       if (transactionDate === today) setNotifications(resolveDailyReminder(today));
     };
-    const interval = window.setInterval(() => void checkDailyReminder(), 60_000);
-    window.addEventListener("focus", checkDailyReminder);
+    const checkAllReminders = () => {
+      void checkDailyReminder();
+      void checkGoalDeadlineReminders();
+    };
+    const interval = window.setInterval(checkAllReminders, 60_000);
+    window.addEventListener("focus", checkAllReminders);
     window.addEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
     window.addEventListener("cashflow:notifications-updated", refreshNotifications);
     window.addEventListener("cashflow:transaction-created", resolveReminderForTransaction);
     window.addEventListener("storage", refreshReminderSettings);
-    void checkDailyReminder();
+    checkAllReminders();
 
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", checkDailyReminder);
+      window.removeEventListener("focus", checkAllReminders);
       window.removeEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
       window.removeEventListener("cashflow:notifications-updated", refreshNotifications);
       window.removeEventListener("cashflow:transaction-created", resolveReminderForTransaction);

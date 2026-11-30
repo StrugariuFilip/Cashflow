@@ -35,6 +35,8 @@
 **Transactions**
 - Create, edit, and delete income and expense transactions, with amount, category, date, and optional description.
 - Paginated transaction history with type and category filters, date ranges, search, and sorting by date or amount.
+- Import up to 500 transactions from a CSV after previewing row validation; invalid rows are skipped and the valid batch is saved together.
+- Export all transactions matching the active history filters as an Excel-friendly CSV file.
 - Each user can view and modify only their own transactions.
 
 **Dashboard**
@@ -48,6 +50,7 @@
 - Limit usage is recalculated from expense transactions in the current calendar month, so it resets automatically when the month changes while the configured limit stays in place.
 - New expenses are checked against the matching monthly limit as you enter an amount. CashFlow asks for confirmation before saving an over-limit expense and adds a notification if you proceed.
 - Completed savings goals receive a distinct completed state and a notification. Goal contributions update goal progress only; they do not create transactions.
+- Each savings goal with a target date shows a live countdown and can send in-app reminders about one month, one week, and three days before the deadline. Reminders can be enabled or disabled per goal.
 
 ---
 
@@ -226,7 +229,9 @@ Dashboard, transaction, and profile routes require `Authorization: Bearer <token
 | GET | `/api/v1/dashboard/summary` | ✔ | Returns the user's income, expenses, and balance |
 | GET | `/api/v1/transactions` | ✔ | Lists the user's transactions |
 | GET | `/api/v1/transactions/history` | ✔ | Returns paginated history; supports type/category/date filters and sorting by date or amount |
+| GET | `/api/v1/transactions/export` | ✔ | Exports all matching transactions to CSV using the active filters |
 | POST | `/api/v1/transactions` | ✔ | Creates a transaction |
+| POST | `/api/v1/transactions/import` | ✔ | Atomically imports up to 500 validated transactions for the authenticated user |
 | GET | `/api/v1/transactions/{transaction_id}` | ✔ | Gets one of the user's transactions |
 | PUT | `/api/v1/transactions/{transaction_id}` | ✔ | Replaces a transaction's data |
 | PATCH | `/api/v1/transactions/{transaction_id}` | ✔ | Partially updates a transaction |
@@ -240,6 +245,8 @@ Dashboard, transaction, and profile routes require `Authorization: Bearer <token
 | POST | `/api/v1/budgets` | ✔ | Creates a monthly category limit |
 | PUT | `/api/v1/budgets/{budget_id}` | ✔ | Updates a monthly category limit |
 | DELETE | `/api/v1/budgets/{budget_id}` | ✔ | Deletes a monthly category limit |
+
+CSV imports accept `type`, `amount`, `category`, and `date` (or `transaction_date`) columns; `description` is optional. Comma- and semicolon-separated files are supported, including Romanian type values such as `venit` and `cheltuială`.
 
 Requests for another user's transaction return **404**.
 
@@ -269,10 +276,10 @@ Requests for another user's transaction return **404**.
 | Transaction CRUD and validated forms | ✅ |
 | Dashboard totals and reports | ✅ |
 | Profile details and profile photo | ✅ |
-| Savings goals with progress and monthly expense limits | 🟡 |
+| Savings goals with progress and monthly expense limits | ✅ |
 | Responsive interface, loading/empty/error states, and consistent API errors | ✅ |
-| _Optional:_ filter by category or date range | 🟡 |
-| _Optional:_ CSV export | 🟡 |
+| _Optional:_ filter by category or date range | ✅ |
+| _Optional:_ CSV export | ✅ |
 | _Optional:_ charts and category colors | ✅ |
 
 ✅ complete · 🟡 in progress · ⬜ planned
@@ -288,15 +295,15 @@ Requests for another user's transaction return **404**.
 | M3 | Transactions | CRUD, per-user access, validation, history, and forms | ✅ |
 | M4 | Dashboard | Totals, balance, recent activity, comparisons, category spending, and charts | ✅ |
 | M5 | UI/UX and Responsiveness | Responsive pages, loading/empty/error states, messages, confirmations, and consistent API errors | ✅ |
-| M6 | Optional Features | Category/date filters and CSV export | 🟡 |
+| M6 | Optional Features | Category/date filters and CSV export | ✅ |
 | M7 | Quality and Delivery | Automated tests, CI, Docker Compose, and final documentation | ⬜ |
-| M8 | Budgets and Goals | Category budgets, progress, and savings goals | 🟡 |
+| M8 | Budgets and Goals | Category budgets, progress, savings history, and deadline reminders | ✅ |
 | M9 | Recurring Transactions | Scheduled transactions, reminders, and duplicate prevention | ⬜ |
 | M10 | Bank Accounts | CSV import followed by read-only synchronization through a compatible provider | ⬜ |
 | M11 | Investment Portfolio | Track holdings and portfolio performance | ⬜ |
 | M12 | Financial Insights | Explainable alerts and suggestions based on spending patterns | ⬜ |
 
-M8 is in progress. M9–M12 are future roadmap ideas. CashFlow does not request or store online banking passwords, and planned insights are informational rather than investment advice.
+M6 and M8 are complete. M9–M12 are future roadmap ideas. CashFlow does not request or store online banking passwords, and planned insights are informational rather than investment advice.
 
 ---
 

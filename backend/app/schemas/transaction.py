@@ -22,6 +22,12 @@ class TransactionCreate(BaseModel):
     transaction_date: date
 
 
+class TransactionBulkCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    transactions: list[TransactionCreate] = Field(min_length=1, max_length=500)
+
+
 class TransactionResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

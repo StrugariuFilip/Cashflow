@@ -1,0 +1,8 @@
+type;amount;category;description;transaction_date
+income;2.450,00;Work / Salary;Fictional monthly salary;01/11/2026
+expense;63,45;Food / Groceries;Weekly groceries;03/11/2026
+expense;18,90;Food / Dining;Lunch, campus cafe;05/11/2026
+expense;42,00;Transport / Public transport;Monthly bus pass;08/11/2026
+expense;29,99;Leisure / Subscriptions;Music subscription;12/11/2026
+income;125,50;Gifts & rewards / Cashback;Fictional card cashback;17/11/2026
+expense;115,75;Home / Utilities;Internet and utilities;21/11/2026

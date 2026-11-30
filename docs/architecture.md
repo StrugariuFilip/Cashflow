@@ -62,7 +62,7 @@ CashFlow uses a React and TypeScript frontend that communicates with a FastAPI R
 
 - `api/auth.py` provides registration, login, and password-reset endpoints.
 - `api/users.py` provides the authenticated user's profile and avatar endpoints.
-- `api/routes.py` provides transaction CRUD, transaction history, and dashboard summary endpoints.
+- `api/routes.py` provides transaction CRUD, CSV batch import, transaction history, and dashboard summary endpoints.
 - `api/financial.py` provides per-user savings-goal and monthly category-budget endpoints. Budget spending is calculated from the user's expense transactions for the current calendar month.
 - `core/dependencies.py` provides database sessions and verifies the authenticated user from a JWT.
 - `core/security.py` hashes passwords and reset tokens and creates or verifies access tokens.
@@ -170,12 +170,16 @@ These endpoints require authentication:
 
 - `GET /transactions` lists the current user's transactions.
 - `GET /transactions/history` returns paginated history with type, category, and date-range filters; results can be sorted by date or amount in either direction.
+- `GET /transactions/export` exports all transactions matching those filters as CSV.
 - `POST /transactions` creates a transaction.
+- `POST /transactions/import` atomically creates up to 500 validated transactions for the authenticated user.
 - `GET /transactions/{transaction_id}` retrieves one transaction owned by the current user.
 - `PUT /transactions/{transaction_id}` replaces a transaction.
 - `PATCH /transactions/{transaction_id}` partially updates a transaction.
 - `DELETE /transactions/{transaction_id}` deletes a transaction owned by the current user.
 - `GET /dashboard/summary` returns the current user's total income, expenses, and balance.
+
+The frontend parses CSV files locally to preview rows and report validation issues before sending the valid rows to the authenticated batch endpoint. Accepted files use comma or semicolon delimiters and include type, amount, category, and date columns; description is optional. The backend validates the whole batch and assigns every imported row to the authenticated user before committing it. CSV export uses the same per-user filters as transaction history and includes all matches, not just the visible page.
 
 ### Savings goals and budgets (`/api/v1`)
 

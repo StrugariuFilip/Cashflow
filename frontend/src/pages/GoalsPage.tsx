@@ -7,7 +7,12 @@ import DatePicker from "../components/DatePicker";
 import ThemedSelect from "../components/ThemedSelect";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
-import { addGoalCompletedNotification } from "../lib/notifications";
+import {
+  addGoalCompletedNotification,
+  getDaysUntilDate,
+  getGoalDeadlineReminderSettings,
+  saveGoalDeadlineReminderSettings,
+} from "../lib/notifications";
 import type { CategoryBudget, SavingsContribution, SavingsGoal } from "../types/financial";
 
 type DialogKind = "goal" | "budget" | "contribution" | null;
@@ -42,6 +47,12 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value}T12:00:00`));
 }
 
+function formatDaysRemaining(days: number) {
+  if (days < 0) return `Overdue by ${Math.abs(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+  if (days === 0) return "Due today";
+  return `${days} ${days === 1 ? "day" : "days"} left`;
+}
+
 export default function GoalsPage() {
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
@@ -61,6 +72,13 @@ export default function GoalsPage() {
   const [contribution, setContribution] = useState("");
   const [contributionDescription, setContributionDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const [goalReminderSettings, setGoalReminderSettings] = useState<Record<string, boolean>>(getGoalDeadlineReminderSettings);
+  const [clock, setClock] = useState(() => new Date());
+
+  useEffect(() => {
+    const interval = window.setInterval(() => setClock(new Date()), 60_000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const loadData = useCallback(async () => {
     const [goalData, budgetData] = await Promise.all([
@@ -238,6 +256,8 @@ export default function GoalsPage() {
                 {goals.map((goal) => {
                   const complete = goal.progress_percentage >= 100;
                   const progress = Math.min(goal.progress_percentage, 100);
+                  const daysRemaining = goal.target_date ? getDaysUntilDate(goal.target_date, clock) : null;
+                  const remindersEnabled = goalReminderSettings[String(goal.id)] !== false;
                   return (
                     <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-gradient-to-br from-accent/15 via-surface to-chart-3/10 shadow-accent/10" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
                       {complete && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-chart-3 to-primary" />}
@@ -260,6 +280,31 @@ export default function GoalsPage() {
                         </div>
                         <ProgressTrack percentage={progress} label={`${goal.title} savings progress`} color="accent" />
                         {complete && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
+                        {!complete && (
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/55 px-3.5 py-3">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7 ? "bg-primary/12 text-primary" : "bg-accent/10 text-accent"}`} aria-hidden="true"><CalendarClockIcon /></span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-text">{daysRemaining === null ? "Add a target date for a countdown" : formatDaysRemaining(daysRemaining)}</p>
+                                <p className="mt-0.5 text-[10px] leading-4 text-muted">Reminders at 1 month, 1 week, and 3 days</p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={remindersEnabled}
+                              aria-label={`${remindersEnabled ? "Turn off" : "Turn on"} deadline reminders for ${goal.title}`}
+                              onClick={() => {
+                                const next = { ...goalReminderSettings, [String(goal.id)]: !remindersEnabled };
+                                setGoalReminderSettings(next);
+                                saveGoalDeadlineReminderSettings(next);
+                              }}
+                              className={`reminder-switch relative h-7 w-12 shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${remindersEnabled ? "border-accent bg-accent" : "border-border bg-surface"}`}
+                            >
+                              <span className={`block size-[18px] rounded-full bg-white shadow transition-transform ${remindersEnabled ? "translate-x-5" : "translate-x-0"}`} />
+                            </button>
+                          </div>
+                        )}
                         <div className="mt-5 flex flex-wrap justify-between gap-2">
                           {complete ? <span className="rounded-xl border border-accent/20 px-3.5 py-2.5 text-sm font-semibold text-accent/80">Target achieved</span> : <button type="button" onClick={() => { setActiveGoal(goal); setContribution(""); setContributionDescription(""); setDialog("contribution"); }} className="cursor-pointer rounded-xl bg-accent/10 px-3.5 py-2.5 text-sm font-semibold text-accent transition hover:bg-accent/20">Add savings</button>}
                           <div className="flex gap-2">
@@ -441,6 +486,10 @@ function ModalActions({ onCancel, saving, submitLabel, disabled = false }: { onC
 
 function GoalIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="m16.8 4.8 1.6-1.4"/></svg>;
+}
+
+function CalendarClockIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-4"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M7.5 3.5v3M16.5 3.5v3M3.5 9.5h8"/><circle cx="15.5" cy="15" r="3"/><path d="M15.5 13.5V15l1 0.7"/></svg>;
 }
 
 function GoalCompletedIcon() {

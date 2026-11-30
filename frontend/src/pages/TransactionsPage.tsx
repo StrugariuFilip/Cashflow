@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
@@ -6,6 +6,7 @@ import PageLayout from "../components/PageLayout";
 import DatePicker from "../components/DatePicker";
 import PageState from "../components/PageState";
 import ThemedSelect from "../components/ThemedSelect";
+import { CSV_IMPORT_LIMIT, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
 import type { CategoryBudget } from "../types/financial";
 import { addBudgetOverrunNotification } from "../lib/notifications";
 import { API_URL } from "../lib/api";
@@ -49,6 +50,12 @@ export default function TransactionsPage() {
   const [showBudgetConfirm, setShowBudgetConfirm] = useState(false);
 
   const [showForm, setShowForm] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [csvFileName, setCsvFileName] = useState("");
+  const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
+  const [csvReading, setCsvReading] = useState(false);
+  const [csvImporting, setCsvImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
   const [updateMethod, setUpdateMethod] = useState<UpdateMethod>("PATCH");
@@ -153,13 +160,13 @@ export default function TransactionsPage() {
   }, [loadBudgets]);
 
   useEffect(() => {
-    if (!showForm) return;
+    if (!showForm && !showImport) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [showForm]);
+  }, [showForm, showImport]);
 
   const unchangedPutFields =
     editingTransaction === null
@@ -192,6 +199,10 @@ export default function TransactionsPage() {
   const projectedSpend = checkedBudget ? Number(checkedBudget.spent_amount) + (Number(amount) || 0) : 0;
   const budgetWouldBeExceeded = Boolean(checkedBudget && projectedSpend > Number(checkedBudget.monthly_limit));
   const budgetExceededBy = checkedBudget ? Math.max(0, projectedSpend - Number(checkedBudget.monthly_limit)) : 0;
+  const importableRows = (csvPreview?.rows ?? []).filter(
+    (row): row is CsvPreviewRow & { transaction: CsvTransaction } => row.transaction !== null,
+  );
+  const invalidImportRows = (csvPreview?.rows ?? []).filter((row) => row.errors.length > 0);
 
   function resetForm() {
     setEditingTransaction(null);
@@ -310,6 +321,114 @@ export default function TransactionsPage() {
     }
 
     return "Check the information and try again.";
+  }
+
+  async function handleCsvFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setCsvFileName(file.name);
+    setCsvPreview(null);
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      setCsvPreview({ rows: [], error: "Choose a .csv file." });
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setCsvPreview({ rows: [], error: "The CSV file must be smaller than 5 MB." });
+      return;
+    }
+
+    setCsvReading(true);
+    try {
+      setCsvPreview(previewTransactionsCsv(await file.text()));
+    } catch {
+      setCsvPreview({ rows: [], error: "The selected file could not be read." });
+    } finally {
+      setCsvReading(false);
+    }
+  }
+
+  async function submitCsvImport() {
+    if (!importableRows.length) return;
+    setCsvImporting(true);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/transactions/import`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify({ transactions: importableRows.map((row) => row.transaction) }),
+      });
+      if (!response.ok) throw new Error(await getErrorMessage(response));
+      const imported = await response.json() as Transaction[];
+      setShowImport(false);
+      setCsvFileName("");
+      setCsvPreview(null);
+      setPage(1);
+      toast.success(`${imported.length} transactions imported.`, {
+        description: invalidImportRows.length ? `${invalidImportRows.length} invalid ${invalidImportRows.length === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
+      });
+
+      const today = new Date();
+      const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      if (imported.some((transaction) => transaction.transaction_date === todayKey)) {
+        window.dispatchEvent(new CustomEvent("cashflow:transaction-created", { detail: todayKey }));
+      }
+
+      try {
+        await loadTransactions(1, filter);
+        setListError("");
+      } catch (error) {
+        setListError(error instanceof Error ? error.message : "Could not refresh transactions.");
+      }
+      try {
+        await loadSummary();
+        setSummaryError("");
+      } catch (error) {
+        setSummaryError(error instanceof Error ? error.message : "Could not refresh the account summary.");
+      }
+      await loadBudgets().catch(() => toast.error("Transactions imported, but monthly limits could not be refreshed."));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not import the CSV file.");
+    } finally {
+      setCsvImporting(false);
+    }
+  }
+
+  async function exportTransactionsCsv() {
+    setExporting(true);
+    try {
+      const params = new URLSearchParams();
+      if (filter !== "all") params.set("type", filter);
+      if (categoryFilter) params.set("category", categoryFilter);
+      if (dateFrom) params.set("date_from", dateFrom);
+      if (dateTo) params.set("date_to", dateTo);
+      const [sortBy, sortOrder] = sort.split("-") as ["date" | "amount", "asc" | "desc"];
+      params.set("sort_by", sortBy);
+      params.set("sort_order", sortOrder);
+      if (searchQuery) params.set("search", searchQuery);
+
+      const response = await fetch(`${API_URL}/api/v1/transactions/export?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) throw new Error(await getErrorMessage(response));
+
+      const file = await response.blob();
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "cashflow-transactions.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Transactions exported.", { description: `${totalTransactions} filtered ${totalTransactions === 1 ? "row" : "rows"} saved to CSV.` });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not export transactions.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function saveTransaction(event?: FormEvent<HTMLFormElement>, confirmOverrun = false) {
@@ -463,15 +582,24 @@ export default function TransactionsPage() {
         </div>
 
         {!showForm && (
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="transaction-add-button group/add flex cursor-pointer items-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
-          >
-            <span className="flex size-6 items-center justify-center rounded-lg bg-background/15 transition-transform duration-200 group-hover/add:rotate-90" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
-            Add transaction
-            <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 transition-transform group-hover/add:translate-x-1"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+            <button type="button" onClick={() => { void exportTransactionsCsv(); }} disabled={exporting || totalTransactions === 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:cursor-not-allowed disabled:opacity-45">
+              {exporting ? <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <DownloadIcon />}
+              {exporting ? "Exporting…" : "Export CSV"}
+            </button>
+            <button type="button" onClick={() => { setCsvFileName(""); setCsvPreview(null); setShowImport(true); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent">
+              <UploadIcon /> Import CSV
+            </button>
+            <button
+              type="button"
+              onClick={openCreateForm}
+              className="transaction-add-button group/add flex cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
+            >
+              <span className="flex size-6 items-center justify-center rounded-lg bg-background/15 transition-transform duration-200 group-hover/add:rotate-90" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
+              Add transaction
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 transition-transform group-hover/add:translate-x-1"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          </div>
         )}
       </div>
 
@@ -1059,6 +1187,79 @@ export default function TransactionsPage() {
         </div>
       </section>
 
+      {showImport && (
+        <div
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget && !csvImporting) setShowImport(false); }}
+          className="fixed inset-0 z-[210] flex items-center justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm sm:p-6"
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="csv-import-title" className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[26px] border border-border bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+            <div className="flex items-start justify-between gap-4 border-b border-border/70 p-5 sm:p-6">
+              <div className="min-w-0">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent">Bring your history with you</p>
+                <h2 id="csv-import-title" className="mt-1 text-xl font-bold text-text sm:text-2xl">Import transactions</h2>
+                <p className="mt-1 text-sm leading-5 text-muted">Upload a CSV, review the rows, then import the valid transactions.</p>
+              </div>
+              <button type="button" disabled={csvImporting} onClick={() => setShowImport(false)} aria-label="Close CSV import" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:opacity-50">×</button>
+            </div>
+
+            <div className="themed-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-background/55 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-text">Choose a CSV file</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">Required columns: type, amount, category, date. Description is optional. Comma and semicolon separators are supported.</p>
+                </div>
+                <label className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent focus-within:ring-2 focus-within:ring-accent/30">
+                  <UploadIcon /> Browse files
+                  <input type="file" accept=".csv,text/csv" onChange={handleCsvFileChange} disabled={csvReading || csvImporting} className="sr-only" />
+                </label>
+              </div>
+
+              {csvFileName && <p className="truncate text-xs text-muted">Selected file: <span className="font-semibold text-text">{csvFileName}</span></p>}
+              {csvReading && <p role="status" className="rounded-xl border border-border bg-background/60 px-4 py-3 text-sm text-muted">Reading and checking your file…</p>}
+              {csvPreview?.error && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-sm text-danger">{csvPreview.error}</p>}
+
+              {csvPreview && !csvPreview.error && (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <ImportCountCard label="Rows found" value={String(csvPreview.rows.length)} tone="neutral" />
+                    <ImportCountCard label="Ready to import" value={String(importableRows.length)} tone="good" />
+                    <ImportCountCard label="Needs attention" value={String(invalidImportRows.length)} tone={invalidImportRows.length ? "warning" : "neutral"} />
+                  </div>
+                  {invalidImportRows.length > 0 && <p className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-xs leading-5 text-text">Rows with errors will be skipped. Valid rows are saved together; fix the listed rows in your CSV and upload it again to import them.</p>}
+                  <div className="overflow-hidden rounded-2xl border border-border/70">
+                    <div className="themed-scrollbar max-h-[min(42vh,26rem)] overflow-auto">
+                      <table className="w-full min-w-[900px] border-collapse text-left text-xs">
+                        <thead className="sticky top-0 z-10 bg-background text-[10px] uppercase tracking-wide text-muted">
+                          <tr><th className="px-3 py-3 font-bold">Line</th><th className="px-3 py-3 font-bold">Type</th><th className="px-3 py-3 font-bold">Amount</th><th className="px-3 py-3 font-bold">Category</th><th className="px-3 py-3 font-bold">Date</th><th className="px-3 py-3 font-bold">Description</th><th className="px-3 py-3 font-bold">Validation</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-border/60">
+                          {csvPreview.rows.map((row) => <tr key={row.line} className={row.errors.length ? "bg-danger/5" : "hover:bg-background/45"}>
+                            <td className="px-3 py-3 tabular-nums text-muted">{row.line}</td>
+                            <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${row.transaction?.type === "income" ? "bg-accent/10 text-accent" : row.transaction?.type === "expense" ? "bg-primary/10 text-primary" : "bg-danger/10 text-danger"}`}>{row.transaction?.type ?? (row.values.type || "—")}</span></td>
+                            <td className="px-3 py-3 font-semibold tabular-nums text-text">{row.transaction ? formatAmount(Number(row.transaction.amount)) : row.values.amount || "—"}</td>
+                            <td className="max-w-52 truncate px-3 py-3 text-text">{row.values.category || "—"}</td>
+                            <td className="whitespace-nowrap px-3 py-3 text-muted">{row.transaction?.transaction_date ?? (row.values.date || "—")}</td>
+                            <td className="max-w-60 truncate px-3 py-3 text-muted">{row.values.description || "—"}</td>
+                            <td className="max-w-72 px-3 py-3">{row.errors.length ? <ul className="space-y-1 text-danger">{row.errors.map((error) => <li key={error}>{error}</li>)}</ul> : <span className="font-semibold text-accent">Ready</span>}</td>
+                          </tr>)}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <p className="text-[11px] leading-5 text-muted">Up to {CSV_IMPORT_LIMIT} rows per import. Imported transactions are assigned to your account; any user ID column in the file is ignored.</p>
+                </>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 border-t border-border/70 p-4 sm:flex-row sm:justify-end sm:p-5">
+              <button type="button" disabled={csvImporting} onClick={() => setShowImport(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-50">Cancel</button>
+              <button type="button" disabled={csvReading || csvImporting || !importableRows.length} onClick={() => { void submitCsvImport(); }} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{csvImporting ? "Importing…" : `Import ${importableRows.length} valid ${importableRows.length === 1 ? "transaction" : "transactions"}`}</button>
+            </div>
+          </section>
+        </div>
+      )}
+
       {transactionToDelete && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
@@ -1143,6 +1344,19 @@ function OverviewCard({
       <p className={`mt-2 text-xl font-bold ${accent}`}>{value}</p>
     </article>
   );
+}
+
+function ImportCountCard({ label, value, tone }: { label: string; value: string; tone: "neutral" | "good" | "warning" }) {
+  const toneClass = tone === "good" ? "text-accent" : tone === "warning" ? "text-primary" : "text-text";
+  return <div className="rounded-xl border border-border/70 bg-background/55 px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted">{label}</p><p className={`mt-1 text-xl font-bold tabular-nums ${toneClass}`}>{value}</p></div>;
+}
+
+function UploadIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 13V3.5m0 0L6.5 7M10 3.5 13.5 7M4 11.5v4A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+function DownloadIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v9m0 0 3.5-3.5M10 12.5 6.5 9M4 14v1.5A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5V14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 function StyledSelect({
