@@ -20,6 +20,9 @@ from app.database import Base, DATABASE_URL  # noqa: E402
 from app.models.transaction import Transaction  # noqa: E402,F401
 from app.models.user import User  # noqa: E402,F401
 from app.models.password_reset import PasswordResetToken  # noqa: E402,F401
+from app.models.savings_goal import SavingsGoal  # noqa: E402,F401
+from app.models.category_budget import CategoryBudget  # noqa: E402,F401
+from app.models.savings_contribution import SavingsContribution  # noqa: E402,F401
 
 target_metadata = Base.metadata
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))

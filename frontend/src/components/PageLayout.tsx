@@ -13,12 +13,14 @@ import {
   clearNotifications,
   dismissNotification,
   getDailyReminderSettings,
+  getNotificationsEnabled,
   getNotifications,
   hasSentReminderToday,
   markAllNotificationsRead,
   markReminderSent,
   markNotificationRead,
   resolveDailyReminder,
+  saveNotificationsEnabled,
   type AppNotification,
 } from "../lib/notifications";
 
@@ -29,6 +31,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>(getNotifications);
+  const [notificationsEnabled, setNotificationsEnabledState] = useState(getNotificationsEnabled);
   const [mode, setMode] = useState<ColorMode>(getSavedMode);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
@@ -53,7 +56,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     const checkDailyReminder = async () => {
       const settings = getDailyReminderSettings();
       setPetEnabled(settings.petEnabled);
-      if (!settings.enabled) return;
+      if (!settings.enabled || !getNotificationsEnabled()) return;
 
       const now = new Date();
       const dateKey = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, "0"), String(now.getDate()).padStart(2, "0")].join("-");
@@ -69,7 +72,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
         if (!response.ok) return;
         const transactions = await response.json() as { transaction_date: string }[];
         const alreadyLoggedToday = transactions.some((transaction) => transaction.transaction_date === dateKey);
-        if (!alreadyLoggedToday) {
+        if (!alreadyLoggedToday && getNotificationsEnabled()) {
           setNotifications(addDailyReminder(dateKey));
           toast("Your daily money check-in is ready.");
         }
@@ -82,7 +85,10 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     };
 
     const refreshNotifications = () => setNotifications(getNotifications());
-    const refreshReminderSettings = () => void checkDailyReminder();
+    const refreshReminderSettings = () => {
+      setNotificationsEnabledState(getNotificationsEnabled());
+      void checkDailyReminder();
+    };
     const resolveReminderForTransaction = (event: Event) => {
       const transactionDate = (event as CustomEvent<string>).detail;
       const now = new Date();
@@ -94,7 +100,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     window.addEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
     window.addEventListener("cashflow:notifications-updated", refreshNotifications);
     window.addEventListener("cashflow:transaction-created", resolveReminderForTransaction);
-    window.addEventListener("storage", refreshNotifications);
+    window.addEventListener("storage", refreshReminderSettings);
     void checkDailyReminder();
 
     return () => {
@@ -103,7 +109,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       window.removeEventListener("cashflow:notification-settings-updated", refreshReminderSettings);
       window.removeEventListener("cashflow:notifications-updated", refreshNotifications);
       window.removeEventListener("cashflow:transaction-created", resolveReminderForTransaction);
-      window.removeEventListener("storage", refreshNotifications);
+      window.removeEventListener("storage", refreshReminderSettings);
     };
   }, []);
 
@@ -161,6 +167,12 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     applyMode(next);
   }
 
+  function toggleNotifications() {
+    const nextEnabled = !notificationsEnabled;
+    saveNotificationsEnabled(nextEnabled);
+    setNotificationsEnabledState(nextEnabled);
+  }
+
   const subtitle = location.pathname === "/dashboard"
     ? "Here is your financial overview."
     : location.pathname === "/transactions"
@@ -197,6 +209,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
             <nav aria-label="Main navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
               <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/transactions" kind="transactions" label="Transactions" onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarLink to="/goals" kind="goals" label="Goals & Budgets" onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
             <p className="mb-1 mt-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-8">General</p>
             <nav aria-label="Account navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
@@ -233,19 +246,24 @@ export default function PageLayout({ children }: { children: ReactNode }) {
                 {search && <button type="button" onClick={() => { setSearch(""); if (location.pathname === "/transactions") setSearchParams({}); }} aria-label="Clear search" className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-muted hover:text-text">×</button>}
               </form>
               <div className={`relative ${notificationsOpen ? "z-[150]" : "z-10"}`}>
-                <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label={`Notifications${notifications.filter((item) => !item.readAt).length ? `, ${notifications.filter((item) => !item.readAt).length} unread` : ""}`} aria-expanded={notificationsOpen} aria-controls="notification-center" className="relative flex size-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:border-accent/50 hover:text-text">
+                <button type="button" onClick={() => setNotificationsOpen((open) => !open)} aria-label={`${notificationsEnabled ? "Notifications" : "Notifications paused"}${notifications.filter((item) => !item.readAt).length ? `, ${notifications.filter((item) => !item.readAt).length} unread` : ""}`} title={notificationsEnabled ? "Notifications" : "Notifications paused"} aria-expanded={notificationsOpen} aria-controls="notification-center" className={`relative flex size-10 cursor-pointer items-center justify-center rounded-xl border transition ${notificationsEnabled ? "border-border bg-background text-muted hover:border-accent/50 hover:text-text" : "border-border/80 bg-background/65 text-muted/60"}`}>
                   <NavIcon kind="bell" />
-                  {notifications.some((item) => !item.readAt) && <span className="notification-count" aria-hidden="true">{notifications.filter((item) => !item.readAt).length}</span>}
+                  {!notificationsEnabled && <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="pointer-events-none absolute inset-0 m-auto size-6"><path d="m5 5 14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>}
+                  {notificationsEnabled && notifications.some((item) => !item.readAt) && <span className="notification-count" aria-hidden="true">{notifications.filter((item) => !item.readAt).length}</span>}
                 </button>
                 {notificationsOpen && <>
                   <button type="button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)} className="fixed inset-0 z-30 cursor-default" />
-                  <section id="notification-center" role="dialog" aria-modal="false" aria-labelledby="notification-title" className="notification-center absolute right-0 top-12 z-[160] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+                  <section id="notification-center" role="dialog" aria-modal="false" aria-labelledby="notification-title" className={`notification-center absolute right-0 top-12 z-[160] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl ${notificationsEnabled ? "" : "is-paused"}`}>
                     <div className="flex items-center justify-between gap-3 border-b border-border/70 p-4">
-                      <div><h2 id="notification-title" className="text-sm font-bold text-text">Notifications</h2><p className="mt-0.5 text-xs text-muted">{notifications.length ? `${notifications.length} recent` : "Your activity alerts"}</p></div>
-                      {notifications.some((item) => !item.readAt) && <button type="button" onClick={() => setNotifications(markAllNotificationsRead())} className="cursor-pointer text-[11px] font-semibold text-accent transition hover:text-primary">Mark all read</button>}
+                      <div><div className="flex items-center gap-2"><h2 id="notification-title" className="text-sm font-bold text-text">Notifications</h2>{!notificationsEnabled && <span className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted">Paused</span>}</div><p className="mt-0.5 text-xs text-muted">{notifications.length ? `${notifications.length} recent` : "Your activity alerts"}</p></div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <button type="button" onClick={toggleNotifications} aria-label={notificationsEnabled ? "Pause notifications" : "Resume notifications"} aria-pressed={notificationsEnabled} className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${notificationsEnabled ? "border-border text-muted hover:border-danger/40 hover:bg-danger/10 hover:text-danger" : "border-accent/30 bg-accent/10 text-accent hover:bg-accent/15"}`}>{notificationsEnabled ? "Turn off" : "Turn on"}</button>
+                        {notificationsEnabled && notifications.some((item) => !item.readAt) && <button type="button" onClick={() => setNotifications(markAllNotificationsRead())} className="cursor-pointer text-[11px] font-semibold text-accent transition hover:text-primary">Mark all read</button>}
+                      </div>
                     </div>
+                    {!notificationsEnabled && <p className="border-b border-border/60 bg-background/60 px-4 py-2 text-[11px] text-muted">Notifications are paused. Existing alerts are kept.</p>}
                     {notifications.length === 0 ? (
-                      <div className="px-5 py-8 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent/10 text-accent"><NavIcon kind="bell" /></span><p className="mt-3 text-sm font-semibold text-text">All caught up</p><p className="mt-1 text-xs leading-5 text-muted">Daily reminders can be enabled in Settings.</p><Link to="/settings" onClick={() => setNotificationsOpen(false)} className="mt-3 inline-flex text-xs font-semibold text-accent hover:text-primary">Set a reminder <span aria-hidden="true" className="ml-1">→</span></Link></div>
+                      <div className="px-5 py-8 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent/10 text-accent"><NavIcon kind="bell" /></span><p className="mt-3 text-sm font-semibold text-text">{notificationsEnabled ? "All caught up" : "Notifications are paused"}</p><p className="mt-1 text-xs leading-5 text-muted">{notificationsEnabled ? "Daily reminders can be enabled in Settings." : "Turn notifications back on whenever you want."}</p>{notificationsEnabled && <Link to="/settings" onClick={() => setNotificationsOpen(false)} className="mt-3 inline-flex text-xs font-semibold text-accent hover:text-primary">Set a reminder <span aria-hidden="true" className="ml-1">→</span></Link>}</div>
                     ) : (
                       <ul className="notification-list themed-scrollbar max-h-[min(22rem,60vh)] divide-y divide-border/60 overflow-y-auto">
                         {notifications.map((notification) => <li key={notification.id} className={`notification-item flex gap-3 p-4 ${notification.readAt ? "is-read" : "is-unread"}`}>
@@ -288,14 +306,15 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   );
 }
 
-function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
+function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
   return <NavLink to={to} onClick={onNavigate} className={({ isActive }) => `sidebar-link group/sidebar relative flex w-full shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
 }
 
-function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
+function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
   const paths = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
     transactions: <><path d="M5 7h14M5 12h14M5 17h9"/><circle cx="3" cy="7" r=".5"/><circle cx="3" cy="12" r=".5"/><circle cx="3" cy="17" r=".5"/></>,
+    goals: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="M17.5 4.8 19 3.5"/></>,
     profile: <><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.2 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.2a7 7 0 0 1-.1 1.8Z" transform="translate(-1 -1) scale(1.08)"/></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,

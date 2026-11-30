@@ -34,12 +34,20 @@
 
 **Transactions**
 - Create, edit, and delete income and expense transactions, with amount, category, date, and optional description.
-- Chronological transaction history with pagination and income / expense filters.
+- Paginated transaction history with type and category filters, date ranges, search, and sorting by date or amount.
 - Each user can view and modify only their own transactions.
 
 **Dashboard**
 - Income, expenses, balance, recent activity, monthly comparison, and spending by category.
 - Yearly, monthly, weekly, and daily views.
+
+**Savings plan**
+- Create savings goals with a target amount and optional date, record contributions, and track progress.
+- Add an optional note to each contribution and review a combined, newest-first savings history.
+- Set monthly limits for expense categories and compare them with recorded expenses.
+- Limit usage is recalculated from expense transactions in the current calendar month, so it resets automatically when the month changes while the configured limit stays in place.
+- New expenses are checked against the matching monthly limit as you enter an amount. CashFlow asks for confirmation before saving an over-limit expense and adds a notification if you proceed.
+- Completed savings goals receive a distinct completed state and a notification. Goal contributions update goal progress only; they do not create transactions.
 
 ---
 
@@ -67,11 +75,13 @@ flowchart TD
         P2[Dashboard]
         P3[Transactions]
         P4[Profile and settings]
+        P5[Goals and budgets]
         AC[API client and session handling]
         P1 --> AC
         P2 --> AC
         P3 --> AC
         P4 --> AC
+        P5 --> AC
     end
     AC -- "HTTP + JSON + Bearer token" --> BE
     subgraph BE[Backend - FastAPI]
@@ -79,12 +89,14 @@ flowchart TD
         USERS[User profile and avatar]
         TX[Transaction CRUD]
         SUM[Dashboard summary]
+        FIN[Goals and budgets]
     end
     BE --> DB[(PostgreSQL)]
     AUTH --> DB
     USERS --> DB
     TX --> DB
     SUM --> DB
+    FIN --> DB
 ```
 
 See [`docs/architecture.md`](docs/architecture.md) for the backend, database, and API details.
@@ -99,9 +111,9 @@ Cashflow/
 │   ├── .env.example
 │   ├── alembic.ini
 │   ├── app/
-│   │   ├── api/                 # auth, users, transactions, dashboard
+│   │   ├── api/                 # auth, users, transactions, dashboard, goals, budgets
 │   │   ├── core/                # dependencies, email, errors, and security
-│   │   ├── models/              # users, transactions, password reset tokens
+│   │   ├── models/              # users, transactions, password resets, goals, budgets
 │   │   ├── schemas/             # Pydantic request and response schemas
 │   │   ├── database.py
 │   │   └── main.py
@@ -112,7 +124,7 @@ Cashflow/
 │   ├── src/
 │   │   ├── components/          # layout, date picker, pet, startup splash
 │   │   ├── lib/                 # API, auth, categories, notifications, preferences
-│   │   ├── pages/               # login, reset password, dashboard, transactions, profile, settings
+│   │   ├── pages/               # login, reset password, dashboard, transactions, goals, profile, settings
 │   │   ├── types/
 │   │   ├── App.tsx
 │   │   ├── index.css
@@ -213,12 +225,21 @@ Dashboard, transaction, and profile routes require `Authorization: Bearer <token
 | DELETE | `/api/v1/users/me/avatar` | ✔ | Removes the profile photo |
 | GET | `/api/v1/dashboard/summary` | ✔ | Returns the user's income, expenses, and balance |
 | GET | `/api/v1/transactions` | ✔ | Lists the user's transactions |
-| GET | `/api/v1/transactions/history` | ✔ | Returns paginated chronological history; supports page, page size, and type filters |
+| GET | `/api/v1/transactions/history` | ✔ | Returns paginated history; supports type/category/date filters and sorting by date or amount |
 | POST | `/api/v1/transactions` | ✔ | Creates a transaction |
 | GET | `/api/v1/transactions/{transaction_id}` | ✔ | Gets one of the user's transactions |
 | PUT | `/api/v1/transactions/{transaction_id}` | ✔ | Replaces a transaction's data |
 | PATCH | `/api/v1/transactions/{transaction_id}` | ✔ | Partially updates a transaction |
 | DELETE | `/api/v1/transactions/{transaction_id}` | ✔ | Deletes a transaction |
+| GET | `/api/v1/goals` | ✔ | Lists the user's savings goals and progress |
+| POST | `/api/v1/goals` | ✔ | Creates a savings goal |
+| PATCH | `/api/v1/goals/{goal_id}` | ✔ | Updates a savings goal |
+| POST | `/api/v1/goals/{goal_id}/contributions` | ✔ | Records a described contribution and updates a goal's saved amount |
+| DELETE | `/api/v1/goals/{goal_id}` | ✔ | Deletes a savings goal |
+| GET | `/api/v1/budgets` | ✔ | Lists monthly category limits and current-month spending |
+| POST | `/api/v1/budgets` | ✔ | Creates a monthly category limit |
+| PUT | `/api/v1/budgets/{budget_id}` | ✔ | Updates a monthly category limit |
+| DELETE | `/api/v1/budgets/{budget_id}` | ✔ | Deletes a monthly category limit |
 
 Requests for another user's transaction return **404**.
 
@@ -248,6 +269,7 @@ Requests for another user's transaction return **404**.
 | Transaction CRUD and validated forms | ✅ |
 | Dashboard totals and reports | ✅ |
 | Profile details and profile photo | ✅ |
+| Savings goals with progress and monthly expense limits | 🟡 |
 | Responsive interface, loading/empty/error states, and consistent API errors | ✅ |
 | _Optional:_ filter by category or date range | 🟡 |
 | _Optional:_ CSV export | 🟡 |
@@ -268,13 +290,13 @@ Requests for another user's transaction return **404**.
 | M5 | UI/UX and Responsiveness | Responsive pages, loading/empty/error states, messages, confirmations, and consistent API errors | ✅ |
 | M6 | Optional Features | Category/date filters and CSV export | 🟡 |
 | M7 | Quality and Delivery | Automated tests, CI, Docker Compose, and final documentation | ⬜ |
-| M8 | Budgets and Goals | Category budgets, progress, and savings goals | ⬜ |
+| M8 | Budgets and Goals | Category budgets, progress, and savings goals | 🟡 |
 | M9 | Recurring Transactions | Scheduled transactions, reminders, and duplicate prevention | ⬜ |
 | M10 | Bank Accounts | CSV import followed by read-only synchronization through a compatible provider | ⬜ |
 | M11 | Investment Portfolio | Track holdings and portfolio performance | ⬜ |
 | M12 | Financial Insights | Explainable alerts and suggestions based on spending patterns | ⬜ |
 
-M8–M12 are future roadmap ideas. CashFlow does not request or store online banking passwords, and planned insights are informational rather than investment advice.
+M8 is in progress. M9–M12 are future roadmap ideas. CashFlow does not request or store online banking passwords, and planned insights are informational rather than investment advice.
 
 ---
 

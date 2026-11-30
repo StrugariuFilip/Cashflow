@@ -11,6 +11,7 @@ Cashflow/
 │   │   ├── api/
 │   │   │   ├── auth.py
 │   │   │   ├── routes.py
+│   │   │   ├── financial.py
 │   │   │   └── users.py
 │   │   ├── core/
 │   │   │   ├── dependencies.py
@@ -19,13 +20,17 @@ Cashflow/
 │   │   │   └── security.py
 │   │   ├── models/
 │   │   │   ├── password_reset.py
+│   │   │   ├── savings_goal.py
+│   │   │   ├── savings_contribution.py
+│   │   │   ├── category_budget.py
 │   │   │   ├── transaction.py
 │   │   │   └── user.py
 │   │   ├── schemas/
 │   │   │   ├── auth.py
 │   │   │   ├── dashboard.py
 │   │   │   ├── transaction.py
-│   │   │   └── user.py
+│   │   │   ├── user.py
+│   │   │   └── financial.py
 │   │   ├── database.py
 │   │   └── main.py
 │   ├── migrations/versions/       # Alembic schema revisions
@@ -35,7 +40,7 @@ Cashflow/
 │   ├── src/
 │   │   ├── components/            # layout, date picker, pet, startup splash
 │   │   ├── lib/                   # API, auth, categories, notifications, preferences
-│   │   ├── pages/                 # login, reset, dashboard, transactions, profile, settings
+│   │   ├── pages/                 # login, reset, dashboard, transactions, goals, profile, settings
 │   │   ├── types/
 │   │   ├── App.tsx
 │   │   ├── index.css
@@ -47,7 +52,7 @@ Cashflow/
 └── README.md
 ```
 
-The frontend and the core backend are implemented. Database schema changes are managed with Alembic revisions. Automated tests and deployment tooling remain future work.
+The frontend and backend include account, transaction, dashboard, savings-goal, and monthly category-budget features. Database schema changes are managed with Alembic revisions. Automated tests and deployment tooling remain future work.
 
 ## Application Architecture
 
@@ -58,6 +63,7 @@ CashFlow uses a React and TypeScript frontend that communicates with a FastAPI R
 - `api/auth.py` provides registration, login, and password-reset endpoints.
 - `api/users.py` provides the authenticated user's profile and avatar endpoints.
 - `api/routes.py` provides transaction CRUD, transaction history, and dashboard summary endpoints.
+- `api/financial.py` provides per-user savings-goal and monthly category-budget endpoints. Budget spending is calculated from the user's expense transactions for the current calendar month.
 - `core/dependencies.py` provides database sessions and verifies the authenticated user from a JWT.
 - `core/security.py` hashes passwords and reset tokens and creates or verifies access tokens.
 - `core/email.py` delivers reset links to the local backend log or through configured SMTP.
@@ -69,11 +75,11 @@ CashFlow uses a React and TypeScript frontend that communicates with a FastAPI R
 
 ### Frontend modules
 
-The frontend uses React Router for navigation and protected pages. `lib/api.ts` and `lib/auth.ts` support API calls and token handling. `lib/preferences.ts` manages local appearance preferences. Shared components provide the application layout, date picker, startup splash, session-expiration watcher, and Flow companion. Pages cover login, password reset, dashboard, transactions, profile, and settings.
+The frontend uses React Router for navigation and protected pages. `lib/api.ts` and `lib/auth.ts` support API calls and token handling. `lib/preferences.ts` manages local appearance preferences. Shared components provide the application layout, date picker, startup splash, session-expiration watcher, and Flow companion. Pages cover login, password reset, dashboard, transactions, goals and budgets, profile, and settings. The transaction page checks new expenses against the selected category's monthly limit, requests confirmation before an over-limit save, and records a notification if the user proceeds. Completing a savings goal also creates a notification.
 
 ## Database Model
 
-A user can have multiple transactions. Each transaction belongs to exactly one user. A user can also have password-reset token records; reset records are deleted when the user is deleted.
+A user can have multiple transactions, savings goals, category budgets, and password-reset token records. Each record belongs to exactly one user and is deleted when that user is deleted.
 
 ```text
 users
@@ -101,6 +107,29 @@ password_reset_tokens
 ├── expires_at TIMESTAMP WITH TIME ZONE
 ├── used_at    TIMESTAMP WITH TIME ZONE, nullable
 └── created_at TIMESTAMP WITH TIME ZONE
+
+savings_goals
+├── id             INTEGER, primary key
+├── user_id        INTEGER, foreign key → users.id
+├── title          VARCHAR(80)
+├── target_amount  NUMERIC(12, 2), positive
+├── current_amount NUMERIC(12, 2), nonnegative
+├── target_date    DATE, optional
+└── created_at     TIMESTAMP WITH TIME ZONE
+
+category_budgets
+├── id            INTEGER, primary key
+├── user_id       INTEGER, foreign key → users.id
+├── category      VARCHAR(50), one budget per user and category
+├── monthly_limit NUMERIC(12, 2), positive
+└── created_at    TIMESTAMP WITH TIME ZONE
+
+savings_contributions
+├── id          INTEGER, primary key
+├── goal_id     INTEGER, foreign key → savings_goals.id
+├── amount      NUMERIC(12, 2), positive
+├── description VARCHAR(240), optional
+└── created_at  TIMESTAMP WITH TIME ZONE
 ```
 
 Passwords and reset tokens are never stored in plain text. Profile photos are currently stored as data URLs in the user's `avatar_data` database field. Amounts are positive; transaction type determines whether an amount is income or expense.
@@ -140,13 +169,26 @@ These endpoints require authentication:
 These endpoints require authentication:
 
 - `GET /transactions` lists the current user's transactions.
-- `GET /transactions/history` returns chronological, paginated history, with optional income/expense filtering.
+- `GET /transactions/history` returns paginated history with type, category, and date-range filters; results can be sorted by date or amount in either direction.
 - `POST /transactions` creates a transaction.
 - `GET /transactions/{transaction_id}` retrieves one transaction owned by the current user.
 - `PUT /transactions/{transaction_id}` replaces a transaction.
 - `PATCH /transactions/{transaction_id}` partially updates a transaction.
 - `DELETE /transactions/{transaction_id}` deletes a transaction owned by the current user.
 - `GET /dashboard/summary` returns the current user's total income, expenses, and balance.
+
+### Savings goals and budgets (`/api/v1`)
+
+These endpoints require authentication and only return or modify the current user's records:
+
+- `GET /goals` and `POST /goals` list and create savings goals.
+- `PATCH /goals/{goal_id}` updates a goal; `DELETE /goals/{goal_id}` removes it.
+- `POST /goals/{goal_id}/contributions` records an amount and optional description, updates the goal's saved amount, and adds an item to its contribution history. It does not create a transaction.
+- `GET /goals` includes each goal's contribution history, newest first.
+- `GET /budgets` lists category limits and spending totals for the current calendar month.
+- `POST /budgets`, `PUT /budgets/{budget_id}`, and `DELETE /budgets/{budget_id}` manage monthly category limits.
+
+Expense transactions are grouped into Home, Food, Transport, Personal, Leisure, or Other when calculating limit progress. Each budget response recalculates spending from transactions dated within the current calendar month. The configured limit remains in place when the month changes, while its spent and remaining amounts are recalculated for the new month; unused amounts do not carry forward.
 
 Interactive API documentation is available at `/docs` while the backend is running.
 
@@ -170,7 +212,7 @@ API errors use a consistent JSON envelope with `detail`, a stable `code`, and an
 
 ## Database Migrations
 
-Alembic migration scripts are stored in `backend/migrations/versions/`. Current revisions create the initial schema, add user names, add profile-avatar storage, and add password-reset tokens plus token-version tracking. Apply pending changes from the repository root with:
+Alembic migration scripts are stored in `backend/migrations/versions/`. Current revisions create the initial schema, add user names, add profile-avatar storage, add password-reset tokens plus token-version tracking, add savings goals and category budgets, and create a contribution history. Existing saved balances are preserved as a single history entry when history tracking is introduced. Apply pending changes from the repository root with:
 
 ```powershell
 py -3.15 -m alembic -c backend\alembic.ini upgrade head

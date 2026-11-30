@@ -9,6 +9,7 @@ export type Transaction = {
 
 export type TransactionPage = {
   items: Transaction[];
+  categories: string[];
   total: number;
   page: number;
   page_size: number;

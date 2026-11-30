@@ -153,6 +153,57 @@ body {
   background-clip: padding-box;
 }
 
+.notification-center.is-paused {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--color-muted) 48%, var(--color-border));
+}
+
+.notification-center.is-paused .notification-list {
+  opacity: 0.78;
+}
+
+.themed-select option {
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.goal-date-input {
+  color-scheme: inherit;
+}
+
+:root:not([data-mode="light"]) .goal-date-input::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  filter: invert(0.86) sepia(0.15) saturate(2.4) hue-rotate(220deg);
+  opacity: 0.86;
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+:root:not([data-mode="light"]) .goal-date-input::-webkit-calendar-picker-indicator:hover {
+  filter: invert(0.7) sepia(0.9) saturate(5) hue-rotate(230deg);
+  opacity: 1;
+}
+
+.progress-track {
+  cursor: help;
+  transition: box-shadow 180ms ease, transform 180ms ease;
+}
+
+.progress-track-fill {
+  box-shadow: 0 0 0 transparent;
+}
+
+.progress-track:hover,
+.progress-track:focus-visible {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--progress-fill) 50%, transparent), 0 0 18px color-mix(in srgb, var(--progress-fill) 38%, transparent);
+  transform: scaleY(1.28);
+}
+
+.progress-track:hover .progress-track-fill,
+.progress-track:focus-visible .progress-track-fill {
+  filter: brightness(1.3) saturate(1.15);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--progress-fill) 72%, transparent);
+}
+
 h1,
 h2,
 h3 {
@@ -1025,11 +1076,11 @@ a {
 }
 
 :root[data-mode="light"] {
-  --color-background: #dedbe4;
-  --color-surface: #ebe8f0;
-  --color-border: #c9c2d2;
-  --color-text: #211a2a;
-  --color-muted: #655d6e;
+  --color-background: #c8c6ce;
+  --color-surface: #dad8df;
+  --color-border: #b6b2bd;
+  --color-text: #24212a;
+  --color-muted: #585460;
   --color-primary: #c65b12;
   --color-primary-hover: #a9490b;
   --color-accent: #6427c7;

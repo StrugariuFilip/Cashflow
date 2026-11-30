@@ -77,7 +77,7 @@ export default function DatePicker({
   }
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative min-w-0 w-full">
       <button
         id={id}
         type="button"
@@ -92,9 +92,9 @@ export default function DatePicker({
           }
           setOpen((current) => !current);
         }}
-        className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl border bg-background px-4 py-3 text-left text-sm text-text shadow-sm transition hover:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30 ${invalid ? "border-danger" : "border-border"}`}
+        className={`flex w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border bg-background px-3 py-3 text-left text-sm text-text shadow-sm transition hover:border-accent/60 focus:outline-none focus:ring-2 focus:ring-accent/30 sm:gap-3 sm:px-4 ${invalid ? "border-danger" : "border-border"}`}
       >
-        <span className={value ? "text-text" : "text-muted"}>{displayValue}</span>
+        <span className={`min-w-0 truncate ${value ? "text-text" : "text-muted"}`}>{displayValue}</span>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-4 shrink-0 text-accent">
           <rect x="3.5" y="5" width="17" height="16" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
           <path d="M7.5 3v4M16.5 3v4M4 9.5h16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

@@ -9,6 +9,7 @@ import TransactionsPage from "./pages/TransactionsPage";
 import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
+import GoalsPage from "./pages/GoalsPage";
 import SessionExpirationWatcher from "./components/SessionExpirationWatcher";
 import { applyMode, applyTheme, getSavedMode, getSavedTheme } from "./lib/preferences";
 
@@ -50,6 +51,14 @@ export default function App() {
           element={
             <Protected>
               <TransactionsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/goals"
+          element={
+            <Protected>
+              <GoalsPage />
             </Protected>
           }
         />

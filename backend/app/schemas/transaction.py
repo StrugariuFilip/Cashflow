@@ -36,6 +36,7 @@ class TransactionResponse(BaseModel):
 
 class TransactionPage(BaseModel):
     items: list[TransactionResponse]
+    categories: list[str] = Field(default_factory=list)
     total: int
     page: int
     page_size: int

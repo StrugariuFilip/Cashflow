@@ -1,0 +1,482 @@
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import PageLayout from "../components/PageLayout";
+import PageState from "../components/PageState";
+import DatePicker from "../components/DatePicker";
+import ThemedSelect from "../components/ThemedSelect";
+import { API_URL } from "../lib/api";
+import { getToken } from "../lib/auth";
+import { addGoalCompletedNotification } from "../lib/notifications";
+import type { CategoryBudget, SavingsContribution, SavingsGoal } from "../types/financial";
+
+type DialogKind = "goal" | "budget" | "contribution" | null;
+type PendingDelete = { kind: "goal" | "budget"; id: number; label: string } | null;
+
+const budgetCategories = ["Home", "Food", "Transport", "Personal", "Leisure", "Other"];
+const inputClass = "w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-text outline-none transition placeholder:text-muted/60 focus:border-accent focus:ring-2 focus:ring-accent/15";
+
+async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_URL}/api/v1${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${getToken()}`,
+      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+      ...init?.headers,
+    },
+  });
+  if (response.status === 204) return undefined as T;
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(typeof data.detail === "string" ? data.detail : "The request could not be completed.");
+  }
+  return data as T;
+}
+
+function formatAmount(value: string | number) {
+  return new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value) || 0);
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value}T12:00:00`));
+}
+
+export default function GoalsPage() {
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+  const [dialog, setDialog] = useState<DialogKind>(null);
+  const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
+  const [editingBudget, setEditingBudget] = useState<CategoryBudget | null>(null);
+  const [activeGoal, setActiveGoal] = useState<SavingsGoal | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete>(null);
+  const [goalTitle, setGoalTitle] = useState("");
+  const [goalTarget, setGoalTarget] = useState("");
+  const [goalDate, setGoalDate] = useState("");
+  const [budgetCategory, setBudgetCategory] = useState(budgetCategories[0]);
+  const [budgetLimit, setBudgetLimit] = useState("");
+  const [contribution, setContribution] = useState("");
+  const [contributionDescription, setContributionDescription] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const loadData = useCallback(async () => {
+    const [goalData, budgetData] = await Promise.all([
+      apiRequest<SavingsGoal[]>("/goals"),
+      apiRequest<CategoryBudget[]>("/budgets"),
+    ]);
+    setGoals(goalData);
+    setBudgets(budgetData);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setLoadError("");
+    loadData()
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : "Could not load goals and budgets.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [loadData, reloadKey]);
+
+  function openNewGoal() {
+    setEditingGoal(null);
+    setGoalTitle("");
+    setGoalTarget("");
+    setGoalDate("");
+    setDialog("goal");
+  }
+
+  function openEditGoal(goal: SavingsGoal) {
+    setEditingGoal(goal);
+    setGoalTitle(goal.title);
+    setGoalTarget(goal.target_amount);
+    setGoalDate(goal.target_date ?? "");
+    setDialog("goal");
+  }
+
+  function openNewBudget() {
+    setEditingBudget(null);
+    setBudgetCategory(budgetCategories.find((category) => !budgets.some((budget) => budget.category === category)) ?? budgetCategories[0]);
+    setBudgetLimit("");
+    setDialog("budget");
+  }
+
+  function openEditBudget(budget: CategoryBudget) {
+    setEditingBudget(budget);
+    setBudgetCategory(budget.category);
+    setBudgetLimit(budget.monthly_limit);
+    setDialog("budget");
+  }
+
+  async function submitGoal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      const payload = { title: goalTitle.trim(), target_amount: goalTarget, target_date: goalDate || null };
+      const savedGoal = await apiRequest<SavingsGoal>(editingGoal ? `/goals/${editingGoal.id}` : "/goals", {
+        method: editingGoal ? "PATCH" : "POST",
+        body: JSON.stringify(payload),
+      });
+      const newlyCompleted = editingGoal !== null
+        && editingGoal.progress_percentage < 100
+        && savedGoal.progress_percentage >= 100
+        && addGoalCompletedNotification(savedGoal.id, savedGoal.title);
+      if (newlyCompleted) toast.success("Savings goal completed", { description: `${savedGoal.title} reached its target.` });
+      else toast.success(editingGoal ? "Savings goal updated." : "Savings goal created.");
+      setDialog(null);
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the savings goal.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitBudget(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    try {
+      await apiRequest<CategoryBudget>(editingBudget ? `/budgets/${editingBudget.id}` : "/budgets", {
+        method: editingBudget ? "PUT" : "POST",
+        body: JSON.stringify(editingBudget
+          ? { monthly_limit: budgetLimit }
+          : { category: budgetCategory, monthly_limit: budgetLimit }),
+      });
+      toast.success(editingBudget ? "Monthly limit updated." : "Monthly limit created.");
+      setDialog(null);
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not save the monthly limit.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitContribution(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeGoal) return;
+    setSaving(true);
+    try {
+      const savedGoal = await apiRequest<SavingsGoal>(`/goals/${activeGoal.id}/contributions`, {
+        method: "POST",
+        body: JSON.stringify({ amount: contribution, description: contributionDescription.trim() || null }),
+      });
+      const newlyCompleted = activeGoal.progress_percentage < 100
+        && savedGoal.progress_percentage >= 100
+        && addGoalCompletedNotification(savedGoal.id, savedGoal.title);
+      if (newlyCompleted) toast.success("Savings goal completed", { description: `${savedGoal.title} reached its target.` });
+      else toast.success("Savings progress updated.");
+      setDialog(null);
+      setActiveGoal(null);
+      setContribution("");
+      setContributionDescription("");
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not record the contribution.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete) return;
+    setSaving(true);
+    try {
+      await apiRequest<void>(pendingDelete.kind === "goal" ? `/goals/${pendingDelete.id}` : `/budgets/${pendingDelete.id}`, { method: "DELETE" });
+      toast.success(pendingDelete.kind === "goal" ? "Savings goal deleted." : "Monthly limit deleted.");
+      setPendingDelete(null);
+      await loadData();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete this item.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const monthLabel = budgets[0]?.month
+    ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(`${budgets[0].month}-01T12:00:00`))
+    : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date());
+
+  return (
+    <PageLayout>
+      <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border/70 bg-surface p-4 shadow-sm sm:p-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Plan with purpose</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-text sm:text-4xl">Goals & Budgets</h1>
+          <p className="mt-2 text-sm leading-6 text-muted">Build savings habits and keep monthly spending on track.</p>
+        </div>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <button type="button" onClick={openNewBudget} className="flex-1 cursor-pointer rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-primary/50 hover:bg-primary/10 hover:text-primary sm:flex-none">Set a limit</button>
+          <button type="button" onClick={openNewGoal} className="flex-1 cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/15 transition hover:-translate-y-0.5 hover:brightness-110 sm:flex-none">New savings goal</button>
+        </div>
+      </header>
+
+      {loading && <PageState kind="loading" title="Loading your plan" message="Gathering your goals and this month’s spending…" />}
+      {!loading && loadError && <PageState kind="error" title="Your plan could not be loaded" message={loadError} actionLabel="Try again" onAction={() => setReloadKey((value) => value + 1)} />}
+
+      {!loading && !loadError && (
+        <div className="space-y-10">
+          <section>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-accent">Keep moving forward</p>
+                <h2 className="mt-1 text-xl font-bold text-text">Savings goals</h2>
+                <p className="mt-1 text-sm text-muted">Track a target and add progress when you set money aside.</p>
+              </div>
+              {goals.length > 0 && <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">{goals.length} {goals.length === 1 ? "goal" : "goals"}</span>}
+            </div>
+
+            {goals.length === 0 ? (
+              <PageState kind="empty" title="Start with one goal" message="A small target makes it easier to see your progress. Create a goal for a trip, a purchase, or your emergency fund." compact />
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {goals.map((goal) => {
+                  const complete = goal.progress_percentage >= 100;
+                  const progress = Math.min(goal.progress_percentage, 100);
+                  return (
+                    <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-gradient-to-br from-accent/15 via-surface to-chart-3/10 shadow-accent/10" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
+                      {complete && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-chart-3 to-primary" />}
+                      <div aria-hidden="true" className={`pointer-events-none absolute -right-12 -top-16 size-48 rounded-full blur-3xl transition ${complete ? "bg-chart-3/15 group-hover:bg-chart-3/25" : "bg-accent/10 group-hover:bg-accent/15"}`} />
+                      <div className="relative">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent" aria-hidden="true"><GoalIcon /></span>
+                            <div className="min-w-0">
+                              <h3 className="truncate text-base font-bold text-text">{goal.title}</h3>
+                              <p className="mt-1 text-xs text-muted">{goal.target_date ? `Target date · ${formatDate(goal.target_date)}` : "No target date"}</p>
+                            </div>
+                          </div>
+                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${complete ? "border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
+                        </div>
+
+                        <div className="mt-6 flex items-end justify-between gap-3">
+                          <p className="text-2xl font-bold tabular-nums text-text">{formatAmount(goal.current_amount)} <span className="text-sm font-medium text-muted">/ {formatAmount(goal.target_amount)}</span></p>
+                          <p className="text-sm font-bold tabular-nums text-accent">{Math.round(goal.progress_percentage)}%</p>
+                        </div>
+                        <ProgressTrack percentage={progress} label={`${goal.title} savings progress`} color="accent" />
+                        {complete && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
+                        <div className="mt-5 flex flex-wrap justify-between gap-2">
+                          {complete ? <span className="rounded-xl border border-accent/20 px-3.5 py-2.5 text-sm font-semibold text-accent/80">Target achieved</span> : <button type="button" onClick={() => { setActiveGoal(goal); setContribution(""); setContributionDescription(""); setDialog("contribution"); }} className="cursor-pointer rounded-xl bg-accent/10 px-3.5 py-2.5 text-sm font-semibold text-accent transition hover:bg-accent/20">Add savings</button>}
+                          <div className="flex gap-2">
+                            <button type="button" onClick={() => openEditGoal(goal)} className="cursor-pointer rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent">Edit</button>
+                            <button type="button" onClick={() => setPendingDelete({ kind: "goal", id: goal.id, label: goal.title })} className="cursor-pointer rounded-xl border border-danger/25 px-3.5 py-2.5 text-sm font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Delete</button>
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          <section className="border-t border-border/70 pt-8">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-chart-3">Every step counts</p>
+                <h2 className="mt-1 text-xl font-bold text-text">Savings activity</h2>
+                <p className="mt-1 text-sm text-muted">A history of every contribution across your goals.</p>
+              </div>
+              <span className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-muted">{goals.reduce((total, goal) => total + goal.contributions.length, 0)} entries</span>
+            </div>
+            {goals.some((goal) => goal.contributions.length > 0) ? (
+              <div className="overflow-hidden rounded-[22px] border border-border/70 bg-surface">
+                <ul className="themed-scrollbar max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
+                  {goals.flatMap((goal) => goal.contributions.map((item) => ({ ...item, goalTitle: goal.title })))
+                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .map((item) => <SavingsActivityRow key={item.id} item={item} goalTitle={item.goalTitle} />)}
+                </ul>
+              </div>
+            ) : (
+              <div className="rounded-[22px] border border-dashed border-border bg-surface/60 px-5 py-8 text-center">
+                <p className="text-sm font-semibold text-text">No savings contributions yet</p>
+                <p className="mt-1 text-sm text-muted">Use “Add savings” on a goal to record your first step.</p>
+              </div>
+            )}
+          </section>
+
+          <section className="border-t border-border/70 pt-8">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-primary">Spend with intention</p>
+                <h2 className="mt-1 text-xl font-bold text-text">Monthly category limits</h2>
+                <p className="mt-1 text-sm text-muted">Spending is calculated from your expense transactions for {monthLabel}.</p>
+              </div>
+              {budgets.length > 0 && <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">Resets next month</span>}
+            </div>
+
+            {budgets.length === 0 ? (
+              <PageState kind="empty" title="No spending limits yet" message="Set a monthly limit for a category. CashFlow will compare it with your expense transactions." compact />
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {budgets.map((budget) => {
+                  const percent = Math.max(budget.progress_percentage, 0);
+                  const barWidth = Math.min(percent, 100);
+                  const over = percent >= 100;
+                  const close = percent >= 80;
+                  const tone = over ? "text-danger" : close ? "text-primary" : "text-accent";
+                  return (
+                    <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5 sm:p-6">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-muted">{budget.month} budget</p>
+                          <h3 className="mt-1 text-lg font-bold text-text">{budget.category}</h3>
+                        </div>
+                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${over ? "border-danger/25 bg-danger/10 text-danger" : close ? "border-primary/20 bg-primary/10 text-primary" : "border-accent/20 bg-accent/10 text-accent"}`}>
+                          {over ? "Over limit" : close ? "Near limit" : "On track"}
+                        </span>
+                      </div>
+                      <div className="mt-5 flex items-baseline justify-between gap-2">
+                        <p className="text-xl font-bold tabular-nums text-text">{formatAmount(budget.spent_amount)} <span className="text-xs font-medium text-muted">spent</span></p>
+                        <p className="text-xs text-muted">of {formatAmount(budget.monthly_limit)}</p>
+                      </div>
+                      <ProgressTrack percentage={barWidth} label={`${budget.category} monthly limit`} color={over ? "danger" : close ? "primary" : "accent"} />
+                      <div className="mt-2 flex items-center justify-between text-xs">
+                        <span className={tone}>{Math.round(percent)}% used</span>
+                        <span className={Number(budget.remaining_amount) < 0 ? "text-danger" : "text-muted"}>
+                          {Number(budget.remaining_amount) >= 0 ? `${formatAmount(budget.remaining_amount)} left` : `${formatAmount(Math.abs(Number(budget.remaining_amount)))} over`}
+                        </span>
+                      </div>
+                      <div className="mt-4 flex justify-end gap-2 border-t border-border/60 pt-3">
+                        <button type="button" onClick={() => openEditBudget(budget)} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-muted transition hover:bg-background hover:text-text">Edit limit</button>
+                        <button type="button" onClick={() => setPendingDelete({ kind: "budget", id: budget.id, label: `${budget.category} monthly limit` })} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Remove</button>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {dialog === "goal" && (
+        <Modal title={editingGoal ? "Edit savings goal" : "Create savings goal"} description="Choose a target that feels achievable." onClose={() => setDialog(null)}>
+          <form onSubmit={submitGoal} className="space-y-4">
+            <label className="block text-sm font-medium text-text">Goal name
+              <input autoFocus required maxLength={80} value={goalTitle} onChange={(event) => setGoalTitle(event.target.value)} placeholder="e.g. Emergency fund" className={`${inputClass} mt-2`} />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block text-sm font-medium text-text">Target amount
+                <input required type="number" min="0.01" max="9999999999.99" step="0.01" value={goalTarget} onChange={(event) => setGoalTarget(event.target.value)} placeholder="2500.00" className={`${inputClass} mt-2`} />
+              </label>
+              <label className="block text-sm font-medium text-text">Target date <span className="font-normal text-muted">· optional</span>
+                <div className="mt-2"><DatePicker id="goal-target-date" value={goalDate} onChange={setGoalDate} /></div>
+              </label>
+            </div>
+            <ModalActions onCancel={() => setDialog(null)} saving={saving} submitLabel={editingGoal ? "Save changes" : "Create goal"} />
+          </form>
+        </Modal>
+      )}
+
+      {dialog === "budget" && (
+        <Modal title={editingBudget ? "Edit monthly limit" : "Set a monthly limit"} description="Your progress is calculated from this month’s expense transactions." onClose={() => setDialog(null)}>
+          <form onSubmit={submitBudget} className="space-y-4">
+            <label className="block text-sm font-medium text-text">Expense category
+              <div className="mt-2"><ThemedSelect id="budget-category" ariaLabel="Choose an expense category for the limit" value={budgetCategory} placeholder="Choose a category" disabled={Boolean(editingBudget)} options={budgetCategories.map((category) => ({ value: category, label: `${category}${!editingBudget && budgets.some((budget) => budget.category === category) ? " · limit already set" : ""}` }))} onChange={setBudgetCategory} /></div>
+            </label>
+            <label className="block text-sm font-medium text-text">Monthly limit
+              <input required type="number" min="0.01" max="9999999999.99" step="0.01" value={budgetLimit} onChange={(event) => setBudgetLimit(event.target.value)} placeholder="400.00" className={`${inputClass} mt-2`} />
+            </label>
+            {!editingBudget && budgets.some((budget) => budget.category === budgetCategory) && <p className="text-xs text-primary">A limit already exists for this category. Select another category or edit the existing limit.</p>}
+            <ModalActions onCancel={() => setDialog(null)} saving={saving} submitLabel={editingBudget ? "Save limit" : "Set limit"} disabled={!editingBudget && budgets.some((budget) => budget.category === budgetCategory)} />
+          </form>
+        </Modal>
+      )}
+
+      {dialog === "contribution" && activeGoal && (
+        <Modal title="Add to your savings" description={`Record money you have set aside for “${activeGoal.title}”. This only updates goal progress; it does not create a transaction.`} onClose={() => { setDialog(null); setActiveGoal(null); }}>
+          <form onSubmit={submitContribution} className="space-y-4">
+            <label className="block text-sm font-medium text-text">Amount saved
+              <input autoFocus required type="number" min="0.01" max="9999999999.99" step="0.01" value={contribution} onChange={(event) => setContribution(event.target.value)} placeholder="100.00" className={`${inputClass} mt-2`} />
+            </label>
+            <label className="block text-sm font-medium text-text">Description <span className="font-normal text-muted">· optional</span>
+              <textarea maxLength={240} rows={3} value={contributionDescription} onChange={(event) => setContributionDescription(event.target.value)} placeholder="e.g. Set aside part of my monthly salary" className={`${inputClass} themed-scrollbar mt-2 resize-y`} />
+              <span className="mt-1 block text-right text-xs text-muted">{contributionDescription.length}/240</span>
+            </label>
+            <ModalActions onCancel={() => { setDialog(null); setActiveGoal(null); }} saving={saving} submitLabel="Add savings" />
+          </form>
+        </Modal>
+      )}
+
+      {pendingDelete && (
+        <Modal title={`Remove ${pendingDelete.kind === "goal" ? "savings goal" : "monthly limit"}?`} description={`“${pendingDelete.label}” will be removed from your plan.`} onClose={() => setPendingDelete(null)}>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setPendingDelete(null)} disabled={saving} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text">Cancel</button>
+            <button type="button" onClick={confirmDelete} disabled={saving} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 disabled:opacity-60">{saving ? "Removing…" : "Remove"}</button>
+          </div>
+        </Modal>
+      )}
+    </PageLayout>
+  );
+}
+
+function Modal({ title, description, onClose, children }: { title: string; description: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }} className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/70 p-3 backdrop-blur-sm sm:p-6">
+      <section role="dialog" aria-modal="true" aria-labelledby="goal-modal-title" className="my-auto w-full max-w-xl rounded-[26px] border border-border bg-surface p-5 shadow-2xl sm:p-7">
+        <div className="mb-5 flex items-start justify-between gap-4">
+          <div><h2 id="goal-modal-title" className="text-xl font-bold text-text">{title}</h2><p className="mt-1.5 text-sm leading-6 text-muted">{description}</p></div>
+          <button type="button" onClick={onClose} aria-label="Close dialog" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/40 hover:text-accent">×</button>
+        </div>
+        {children}
+      </section>
+    </div>
+  );
+}
+
+function ModalActions({ onCancel, saving, submitLabel, disabled = false }: { onCancel: () => void; saving: boolean; submitLabel: string; disabled?: boolean }) {
+  return (
+    <div className="flex justify-end gap-2 border-t border-border/60 pt-4">
+      <button type="button" onClick={onCancel} disabled={saving} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:bg-background hover:text-text disabled:opacity-60">Cancel</button>
+      <button type="submit" disabled={saving || disabled} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Saving…" : submitLabel}</button>
+    </div>
+  );
+}
+
+function GoalIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-5"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="m16.8 4.8 1.6-1.4"/></svg>;
+}
+
+function GoalCompletedIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3.5"><path d="m5 12 4.2 4.2L19 6.5"/><path d="M12 2.8v2M21.2 12h-2M4.8 12h-2"/></svg>;
+}
+
+function ProgressTrack({ percentage, label, color }: { percentage: number; label: string; color: "accent" | "primary" | "danger" }) {
+  const fillColor = color === "danger" ? "var(--color-danger)" : color === "primary" ? "var(--color-primary)" : "var(--color-accent)";
+  const progress = Math.max(0, Math.min(percentage, 100));
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(progress)}
+      tabIndex={0}
+      title={`${label}: ${Math.round(percentage)}%`}
+      className="progress-track mt-3 h-3 overflow-hidden rounded-full bg-background"
+      style={{ "--progress-fill": fillColor } as CSSProperties}
+    >
+      <span className="progress-track-fill block h-full rounded-full transition-[width,filter] duration-500" style={{ width: `${progress}%`, background: fillColor }} />
+    </div>
+  );
+}
+
+function SavingsActivityRow({ item, goalTitle }: { item: SavingsContribution; goalTitle: string }) {
+  const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(item.created_at));
+  return (
+    <li className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-background/55 sm:px-5">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent" aria-hidden="true"><GoalIcon /></span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-text">{item.description || "Savings contribution"}</p>
+        <p className="mt-0.5 truncate text-xs text-muted">{goalTitle} <span className="px-1">·</span> {date}</p>
+      </div>
+      <p className="shrink-0 text-sm font-bold tabular-nums text-accent">+{formatAmount(item.amount)}</p>
+    </li>
+  );
+}

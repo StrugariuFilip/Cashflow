@@ -5,6 +5,9 @@ import { toast } from "sonner";
 import PageLayout from "../components/PageLayout";
 import DatePicker from "../components/DatePicker";
 import PageState from "../components/PageState";
+import ThemedSelect from "../components/ThemedSelect";
+import type { CategoryBudget } from "../types/financial";
+import { addBudgetOverrunNotification } from "../lib/notifications";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import {
@@ -26,10 +29,12 @@ type FieldErrors = {
 
 type UpdateMethod = "PUT" | "PATCH";
 type TransactionFilter = "all" | "income" | "expense";
+type TransactionSort = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
 const PAGE_SIZE = 10;
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
+  const [availableCategories, setAvailableCategories] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [totalTransactions, setTotalTransactions] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -39,6 +44,9 @@ export default function TransactionsPage() {
   const [summaryError, setSummaryError] = useState("");
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [monthlyBudgets, setMonthlyBudgets] = useState<CategoryBudget[]>([]);
+  const [budgetCheckLoading, setBudgetCheckLoading] = useState(true);
+  const [showBudgetConfirm, setShowBudgetConfirm] = useState(false);
 
   const [showForm, setShowForm] = useState(false);
   const [editingTransaction, setEditingTransaction] =
@@ -47,6 +55,10 @@ export default function TransactionsPage() {
   const [transactionToDelete, setTransactionToDelete] =
     useState<Transaction | null>(null);
   const [filter, setFilter] = useState<TransactionFilter>("all");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [sort, setSort] = useState<TransactionSort>("date-desc");
   const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
 
@@ -71,6 +83,12 @@ export default function TransactionsPage() {
       page_size: String(PAGE_SIZE),
     });
     if (filterToLoad !== "all") params.set("type", filterToLoad);
+    if (categoryFilter) params.set("category", categoryFilter);
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
+    const [sortBy, sortOrder] = sort.split("-") as ["date" | "amount", "asc" | "desc"];
+    params.set("sort_by", sortBy);
+    params.set("sort_order", sortOrder);
     if (searchQuery) params.set("search", searchQuery);
 
     const response = await fetch(
@@ -86,10 +104,19 @@ export default function TransactionsPage() {
 
     const data: TransactionPage = await response.json();
     setTransactions(data.items);
+    setAvailableCategories(data.categories ?? []);
     setTotalTransactions(data.total);
     setTotalPages(data.total_pages);
     return data;
-  }, [page, filter, searchQuery]);
+  }, [page, filter, categoryFilter, dateFrom, dateTo, sort, searchQuery]);
+
+  const loadBudgets = useCallback(async () => {
+    const response = await fetch(`${API_URL}/api/v1/budgets`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    });
+    if (!response.ok) throw new Error(await getErrorMessage(response));
+    setMonthlyBudgets(await response.json() as CategoryBudget[]);
+  }, []);
 
   const loadSummary = useCallback(async () => {
     setSummaryError("");
@@ -115,6 +142,15 @@ export default function TransactionsPage() {
   useEffect(() => {
     loadSummary().catch((err: unknown) => setSummaryError(err instanceof Error ? err.message : "Could not load the account summary."));
   }, [loadSummary]);
+
+  useEffect(() => {
+    let active = true;
+    setBudgetCheckLoading(true);
+    loadBudgets().catch(() => {
+      if (active) toast.error("Monthly limits could not be checked right now.");
+    }).finally(() => { if (active) setBudgetCheckLoading(false); });
+    return () => { active = false; };
+  }, [loadBudgets]);
 
   useEffect(() => {
     if (!showForm) return;
@@ -148,6 +184,15 @@ export default function TransactionsPage() {
     updateMethod === "PUT" &&
     unchangedPutFields.length > 0;
 
+  const today = new Date();
+  const currentMonth = monthlyBudgets[0]?.month ?? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const checkedBudget = !editingTransaction && type === "expense" && transactionDate.startsWith(currentMonth)
+    ? monthlyBudgets.find((budget) => budget.category === getCategoryGroup(category))
+    : undefined;
+  const projectedSpend = checkedBudget ? Number(checkedBudget.spent_amount) + (Number(amount) || 0) : 0;
+  const budgetWouldBeExceeded = Boolean(checkedBudget && projectedSpend > Number(checkedBudget.monthly_limit));
+  const budgetExceededBy = checkedBudget ? Math.max(0, projectedSpend - Number(checkedBudget.monthly_limit)) : 0;
+
   function resetForm() {
     setEditingTransaction(null);
     setUpdateMethod("PATCH");
@@ -164,6 +209,7 @@ export default function TransactionsPage() {
 
   function closeForm() {
     setShowForm(false);
+    setShowBudgetConfirm(false);
     resetForm();
   }
 
@@ -266,8 +312,8 @@ export default function TransactionsPage() {
     return "Check the information and try again.";
   }
 
-  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function saveTransaction(event?: FormEvent<HTMLFormElement>, confirmOverrun = false) {
+    event?.preventDefault();
 
     if (!validateForm()) {
       toast.error("Please check the highlighted fields.");
@@ -278,6 +324,11 @@ export default function TransactionsPage() {
       toast.error(
         `For PUT, you need to change every field: ${unchangedPutFields.join(", ")}.`,
       );
+      return;
+    }
+
+    if (budgetWouldBeExceeded && !confirmOverrun) {
+      setShowBudgetConfirm(true);
       return;
     }
 
@@ -309,6 +360,15 @@ export default function TransactionsPage() {
       if (!response.ok) {
         throw new Error(await getErrorMessage(response));
       }
+      const savedTransaction = await response.json() as Transaction;
+
+      if (budgetWouldBeExceeded && checkedBudget) {
+        const overBy = formatAmount(budgetExceededBy);
+        addBudgetOverrunNotification(savedTransaction.id, checkedBudget.category, overBy);
+        toast.warning("Expense recorded above your limit", {
+          description: `${checkedBudget.category} is now ${overBy} over its monthly limit.`,
+        });
+      }
 
       if (!isEditing) {
         window.dispatchEvent(new CustomEvent("cashflow:transaction-created", {
@@ -321,15 +381,20 @@ export default function TransactionsPage() {
         setPage(updatedHistory.total_pages);
       }
       await loadSummary();
+      await loadBudgets().catch(() => {
+        toast.error("Transaction saved, but monthly limits could not be refreshed.");
+      });
       closeForm();
 
-      toast.success(
-        !isEditing
-          ? "Transaction added."
-          : updateMethod === "PUT"
-            ? "Transaction replaced."
-            : "Transaction updated.",
-      );
+      if (!budgetWouldBeExceeded) {
+        toast.success(
+          !isEditing
+            ? "Transaction added."
+            : updateMethod === "PUT"
+              ? "Transaction replaced."
+              : "Transaction updated.",
+        );
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "An error occurred.");
     } finally {
@@ -360,6 +425,9 @@ export default function TransactionsPage() {
         setPage(Math.max(1, updatedHistory.total_pages));
       }
       await loadSummary();
+      await loadBudgets().catch(() => {
+        toast.error("Transaction deleted, but monthly limits could not be refreshed.");
+      });
 
       if (editingTransaction?.id === transactionToDelete.id) {
         closeForm();
@@ -578,6 +646,28 @@ export default function TransactionsPage() {
             )}
           </div>
 
+          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && checkedBudget && (
+            <div aria-live="polite" className={`sm:col-span-2 rounded-2xl border px-4 py-3.5 ${budgetWouldBeExceeded ? "border-danger/35 bg-danger/10" : "border-accent/25 bg-accent/8"}`}>
+              <div className="flex items-start gap-3">
+                <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl ${budgetWouldBeExceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}><LimitIcon /></span>
+                <div className="min-w-0">
+                  <p className={`text-sm font-semibold ${budgetWouldBeExceeded ? "text-danger" : "text-text"}`}>
+                    {budgetWouldBeExceeded ? `${checkedBudget.category} limit would be exceeded` : `Live ${checkedBudget.category} limit check`}
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-muted">
+                    {formatAmount(Number(checkedBudget.spent_amount))} spent + {formatAmount(Number(amount) || 0)} this expense = {formatAmount(projectedSpend)} of {formatAmount(Number(checkedBudget.monthly_limit))}.
+                    {budgetWouldBeExceeded ? ` This is ${formatAmount(budgetExceededBy)} over the limit.` : ` ${formatAmount(Math.max(0, Number(checkedBudget.monthly_limit) - projectedSpend))} will remain.`}
+                  </p>
+                </div>
+                <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${budgetWouldBeExceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}>{Math.round(projectedSpend / Number(checkedBudget.monthly_limit) * 100)}%</span>
+              </div>
+            </div>
+          )}
+
+          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && !checkedBudget && budgetCheckLoading && categoryGroup && (
+            <p className="sm:col-span-2 rounded-xl border border-border bg-background/60 px-4 py-3 text-xs text-muted" aria-live="polite">Checking this category’s monthly limit…</p>
+          )}
+
           <div className="sm:col-span-2">
             <div className="mb-3">
               <label className="block text-sm font-medium text-text" htmlFor="category-group">
@@ -747,7 +837,7 @@ export default function TransactionsPage() {
             >
               <button
                 type="submit"
-                disabled={saving || putNeedsChanges}
+                disabled={saving || putNeedsChanges || (type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && budgetCheckLoading)}
                 className="cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-background transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
               >
                 {saving
@@ -799,6 +889,49 @@ export default function TransactionsPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div className="mt-5 rounded-2xl border border-border/70 bg-background/55 p-3 sm:p-4">
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <label className="block min-w-0 text-xs font-semibold text-muted">Category
+              <div className="mt-1.5"><ThemedSelect id="transaction-category-filter" ariaLabel="Filter by category" value={categoryFilter} placeholder="All categories" options={[{ value: "", label: "All categories" }, ...availableCategories.map((item) => ({ value: item, label: formatCategory(item) }))]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} /></div>
+            </label>
+            <label className="block min-w-0 text-xs font-semibold text-muted">Sort by
+              <div className="mt-1.5"><ThemedSelect id="transaction-sort" ariaLabel="Sort transactions" value={sort} placeholder="Newest first" options={[{ value: "date-desc", label: "Newest first" }, { value: "date-asc", label: "Oldest first" }, { value: "amount-desc", label: "Highest amount" }, { value: "amount-asc", label: "Lowest amount" }]} onChange={(value) => { setSort(value as TransactionSort); setPage(1); }} /></div>
+            </label>
+            <button
+              type="button"
+              disabled={filter === "all" && !categoryFilter && !dateFrom && !dateTo && sort === "date-desc" && !searchQuery}
+              onClick={() => {
+                setFilter("all");
+                setCategoryFilter("");
+                setDateFrom("");
+                setDateTo("");
+                setSort("date-desc");
+                setPage(1);
+                if (searchQuery) {
+                  const nextParams = new URLSearchParams(searchParams);
+                  nextParams.delete("search");
+                  setSearchParams(nextParams, { replace: true });
+                }
+              }}
+              className="mt-auto inline-flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-muted transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted"
+            >
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M3.5 7.5A6.5 6.5 0 0 1 15 4l1.5 1.5M16.5 3.5v2H14.5M16.5 12.5A6.5 6.5 0 0 1 5 16l-1.5-1.5M3.5 16.5v-2h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Reset filters
+            </button>
+          </div>
+          <div className="mt-3 grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3">
+            <div className="min-w-0 text-xs font-semibold text-muted">
+              <span className="mb-1.5 block">From date</span>
+              <div className="flex min-w-0 items-center gap-1"><div className="min-w-0 flex-1"><DatePicker id="history-date-from" value={dateFrom} onChange={(value) => { setDateFrom(value); setPage(1); }} /></div><button type="button" onClick={() => { setDateFrom(""); setPage(1); }} disabled={!dateFrom} aria-label="Clear start date" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-35">×</button></div>
+            </div>
+            <div className="min-w-0 text-xs font-semibold text-muted">
+              <span className="mb-1.5 block">To date</span>
+              <div className="flex min-w-0 items-center gap-1"><div className="min-w-0 flex-1"><DatePicker id="history-date-to" value={dateTo} onChange={(value) => { setDateTo(value); setPage(1); }} /></div><button type="button" onClick={() => { setDateTo(""); setPage(1); }} disabled={!dateTo} aria-label="Clear end date" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-35">×</button></div>
+            </div>
+          </div>
+          {dateFrom && dateTo && dateFrom > dateTo && <p className="mt-2 text-xs font-medium text-danger">The start date must be on or before the end date.</p>}
         </div>
 
         <div className="mt-4 space-y-3">
@@ -976,6 +1109,21 @@ export default function TransactionsPage() {
           </section>
         </div>
       )}
+
+      {showBudgetConfirm && checkedBudget && (
+        <div role="presentation" className="fixed inset-0 z-[230] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <section role="alertdialog" aria-modal="true" aria-labelledby="budget-confirm-title" className="w-full max-w-md rounded-[26px] border border-danger/35 bg-surface p-6 shadow-2xl shadow-danger/10">
+            <span className="flex size-12 items-center justify-center rounded-2xl border border-danger/25 bg-danger/10 text-danger"><LimitIcon /></span>
+            <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-danger">Monthly limit warning</p>
+            <h2 id="budget-confirm-title" className="mt-2 text-xl font-bold text-text">This exceeds your limit. Continue?</h2>
+            <p className="mt-2 text-sm leading-6 text-muted">This expense would bring {checkedBudget.category} spending to <strong className="text-text">{formatAmount(projectedSpend)}</strong>, which is <strong className="text-danger">{formatAmount(budgetExceededBy)} over</strong> your {formatAmount(Number(checkedBudget.monthly_limit))} monthly limit.</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" disabled={saving} onClick={() => setShowBudgetConfirm(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-60">Review expense</button>
+              <button type="button" disabled={saving} onClick={() => { void saveTransaction(undefined, true); }} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60">{saving ? "Saving…" : "Continue and add"}</button>
+            </div>
+          </section>
+        </div>
+      )}
     </PageLayout>
   );
 }
@@ -1090,6 +1238,10 @@ function getCategoryChipStyle(category: string) {
     borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
     backgroundColor: `color-mix(in srgb, ${color} 12%, var(--color-background))`,
   };
+}
+
+function LimitIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>;
 }
 
 function formatAmount(amount: number) {

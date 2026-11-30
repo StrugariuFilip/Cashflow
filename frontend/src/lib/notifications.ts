@@ -8,7 +8,7 @@ export type DailyReminderSettings = {
 
 export type AppNotification = {
   id: string;
-  kind: "daily-reminder";
+  kind: "daily-reminder" | "goal-completed" | "budget-overrun";
   title: string;
   message: string;
   createdAt: string;
@@ -73,6 +73,23 @@ export function saveDailyReminderSettings(settings: DailyReminderSettings) {
   window.dispatchEvent(new Event("cashflow:notification-settings-updated"));
 }
 
+export function getNotificationsEnabled() {
+  try {
+    return localStorage.getItem(storageKey("notifications-enabled")) !== "false";
+  } catch {
+    return true;
+  }
+}
+
+export function saveNotificationsEnabled(enabled: boolean) {
+  try {
+    localStorage.setItem(storageKey("notifications-enabled"), String(enabled));
+  } catch {
+    // The preference should not prevent the notification center from working.
+  }
+  window.dispatchEvent(new Event("cashflow:notification-settings-updated"));
+}
+
 export function getNotifications(): AppNotification[] {
   return readJson(storageKey("notifications"), []);
 }
@@ -82,8 +99,41 @@ function saveNotifications(notifications: AppNotification[]) {
   window.dispatchEvent(new Event("cashflow:notifications-updated"));
 }
 
+function addNotification(notification: AppNotification) {
+  const notifications = getNotifications();
+  if (!getNotificationsEnabled() || notifications.some((item) => item.id === notification.id)) return notifications;
+  const next = [notification, ...notifications].slice(0, 30);
+  saveNotifications(next);
+  return next;
+}
+
+export function addGoalCompletedNotification(goalId: number, title: string) {
+  if (getNotifications().some((item) => item.id === `goal-completed:${goalId}`)) return false;
+  addNotification({
+    id: `goal-completed:${goalId}`,
+    kind: "goal-completed",
+    title: "Savings goal completed",
+    message: `You reached your target for ${title}. Great progress!`,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  });
+  return true;
+}
+
+export function addBudgetOverrunNotification(transactionId: number, category: string, amount: string) {
+  return addNotification({
+    id: `budget-overrun:${transactionId}`,
+    kind: "budget-overrun",
+    title: "Monthly limit exceeded",
+    message: `${category} spending is now ${amount} over its monthly limit.`,
+    createdAt: new Date().toISOString(),
+    readAt: null,
+  });
+}
+
 export function addDailyReminder(dateKey: string) {
   const notifications = getNotifications();
+  if (!getNotificationsEnabled()) return notifications;
   const id = `daily-reminder:${dateKey}`;
   if (notifications.some((notification) => notification.id === id)) return notifications;
 

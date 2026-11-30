@@ -1,3 +1,4 @@
+from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -53,12 +54,28 @@ def list_transaction_history(
         default=None,
         alias="type",
     ),
+    category: str | None = Query(default=None, min_length=1, max_length=50),
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    sort_by: Literal["date", "amount"] = Query(default="date"),
+    sort_order: Literal["asc", "desc"] = Query(default="desc"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     query = db.query(Transaction).filter(Transaction.user_id == current_user.id)
+    if date_from is not None and date_to is not None and date_from > date_to:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="The start date must be on or before the end date.",
+        )
     if transaction_type is not None:
         query = query.filter(Transaction.type == transaction_type)
+    if category is not None:
+        query = query.filter(Transaction.category == category)
+    if date_from is not None:
+        query = query.filter(Transaction.transaction_date >= date_from)
+    if date_to is not None:
+        query = query.filter(Transaction.transaction_date <= date_to)
     if search is not None:
         search_pattern = f"%{search.strip()}%"
         query = query.filter(
@@ -69,15 +86,30 @@ def list_transaction_history(
         )
 
     total = query.count()
+    sort_column = Transaction.amount if sort_by == "amount" else Transaction.transaction_date
+    sort_expression = sort_column.asc() if sort_order == "asc" else sort_column.desc()
+    id_expression = Transaction.id.asc() if sort_order == "asc" else Transaction.id.desc()
     transactions = (
-        query.order_by(Transaction.transaction_date, Transaction.id)
+        query.order_by(sort_expression, id_expression)
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
     )
 
+    categories = [
+        row[0]
+        for row in (
+            db.query(Transaction.category)
+            .filter(Transaction.user_id == current_user.id)
+            .distinct()
+            .order_by(Transaction.category)
+            .all()
+        )
+    ]
+
     return TransactionPage(
         items=transactions,
+        categories=categories,
         total=total,
         page=page,
         page_size=page_size,
