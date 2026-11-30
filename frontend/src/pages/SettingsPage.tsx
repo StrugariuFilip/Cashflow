@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import PageLayout from "../components/PageLayout";
+import ThemedSelect from "../components/ThemedSelect";
 import { applyTheme, getSavedTheme, type ColorTheme } from "../lib/preferences";
 import { getDailyReminderSettings, saveDailyReminderSettings, type DailyReminderSettings } from "../lib/notifications";
 
@@ -35,6 +36,19 @@ const themes: {
     colors: ["#ff3d8d", "#00d7e9", "#b3f000", "#ff3d8d"],
   },
 ];
+
+function reminderTimeOptions(currentValue: string) {
+  const values = Array.from({ length: 96 }, (_, index) => {
+    const minutes = index * 15;
+    return `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+  });
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(currentValue) && !values.includes(currentValue)) values.push(currentValue);
+  return values.sort().map((value) => {
+    const [hours, minutes] = value.split(":").map(Number);
+    const label = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(2000, 0, 1, hours, minutes));
+    return { value, label };
+  });
+}
 
 export default function SettingsPage() {
   const [selectedTheme, setSelectedTheme] = useState<ColorTheme>(getSavedTheme);
@@ -160,18 +174,18 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-border/70 pt-5">
+        <div className="mt-5 grid gap-2 border-t border-border/70 pt-5 sm:grid-cols-[auto_minmax(10rem,13rem)_1fr] sm:items-center sm:gap-4">
           <label htmlFor="daily-reminder-time" className="text-sm font-semibold text-text">Remind me at</label>
-          <input
+          <ThemedSelect
             id="daily-reminder-time"
-            name="daily_reminder_time"
-            type="time"
             value={reminder.time}
+            placeholder="Choose a time"
+            ariaLabel="Choose daily reminder time"
             disabled={!reminder.enabled}
-            onChange={(event) => updateReminder({ ...reminder, time: event.target.value })}
-            className="rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-50"
+            options={reminderTimeOptions(reminder.time)}
+            onChange={(time) => updateReminder({ ...reminder, time })}
           />
-          <span className="text-xs text-muted">Default: 6:00 PM · No reminder is sent if you already logged a transaction that day.</span>
+          <span className="text-xs leading-5 text-muted">Default: 6:00 PM · No reminder is sent if you already logged a transaction that day.</span>
         </div>
       </section>
 
