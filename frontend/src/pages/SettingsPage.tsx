@@ -40,8 +40,8 @@ const themes: {
   {
     id: GOLD_BLACK_THEME_ID,
     name: "Cherry Noir",
-    description: "Dark cherry · rosewood · terracotta",
-    colors: ["#b12f4d", "#874656", "#b76543", "#c17e77"],
+    description: "Royal plum — violet, auriu, rose",
+    colors: ["#A46BFF", "#FFC46B", "#E4798F", "#c17e77"],
   },
 ];
 

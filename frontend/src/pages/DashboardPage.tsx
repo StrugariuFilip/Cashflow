@@ -437,6 +437,12 @@ export default function DashboardPage() {
         return `${index === 0 ? "M" : "L"} ${x.toFixed(1)} ${y.toFixed(1)}`;
       })
       .join(" ");
+  const chartAreaPath = (key: "income" | "expenses") => {
+    if (chartReport.length === 0) return "";
+    const lastX = chartX(chartReport.length - 1);
+    const firstX = chartX(0);
+    return `${chartPath(key)} L ${lastX.toFixed(1)} 220 L ${firstX.toFixed(1)} 220 Z`;
+  };
 
   const totalCategoryExpenses = expenseCategories.reduce(
     (total, category) => total + category.amount,
@@ -743,9 +749,15 @@ export default function DashboardPage() {
               ) : (
               <div className="mt-5 overflow-x-auto pb-1">
                 <svg viewBox="0 0 620 270" role="img" aria-label={`${overviewMode === "yearly" ? "Monthly" : "Daily"} income and expenses for ${periodLabel}`} className="h-[260px] min-w-[620px] w-full overflow-visible">
+                  <defs>
+                    <linearGradient id="income-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FFC46B" stopOpacity="0.22" /><stop offset="100%" stopColor="#FFC46B" stopOpacity="0" /></linearGradient>
+                    <linearGradient id="expense-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#E4798F" stopOpacity="0.18" /><stop offset="100%" stopColor="#E4798F" stopOpacity="0" /></linearGradient>
+                  </defs>
                   {[42, 86, 130, 175, 220].map((y, index) => <g key={y}><line x1="42" x2="596" y1={y} y2={y} stroke="var(--color-border)" strokeOpacity=".62" strokeDasharray="3 5"/><text x="4" y={y + 4} fill="var(--color-muted)" fontSize="10">{formatAmount((chartScaleMax / 4) * (4 - index))}</text></g>)}
                   {chartZoom > 1 && <text x="596" y="32" textAnchor="end" fill="var(--color-muted)" fontSize="9">Zoomed in · larger values may be outside the chart</text>}
                   {!hasOverviewData && <text x="320" y="132" textAnchor="middle" fill="var(--color-muted)" fontSize="13">No transaction data for {periodLabel}</text>}
+                  <path d={chartAreaPath("income")} fill="url(#income-area-gradient)" />
+                  <path d={chartAreaPath("expenses")} fill="url(#expense-area-gradient)" />
                   <path className="dashboard-chart-line dashboard-chart-line-income" d={chartPath("income")} fill="none" stroke="var(--color-income)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-income))" : undefined, transition: "filter 160ms ease" }} />
                   <path className="dashboard-chart-line dashboard-chart-line-expense" d={chartPath("expenses")} fill="none" stroke="var(--color-expense)" strokeDasharray="7 5" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-expense))" : undefined, transition: "filter 160ms ease" }} />
                   {chartReport.map((point, index) => {
