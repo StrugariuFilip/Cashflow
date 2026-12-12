@@ -1324,3 +1324,71 @@ input[type="number"] {
   appearance: textfield;
   -moz-appearance: textfield;
 }
+
+:root[data-reward-theme="gold-black"] {
+  --color-background: #0A0714;
+  --color-surface: #141021;
+  --color-border: #2A2340;
+  --color-text: #F6F3FF;
+  --color-muted: #A79FC4;
+  --color-primary: #A46BFF;
+  --color-primary-hover: #BC8CFF;
+  --color-accent: #FFC46B;
+  --color-danger: #FF5C7A;
+  --color-income: #FFC46B;
+  --color-expense: #E4798F;
+  --color-category-1: #A46BFF;
+  --color-category-2: #FFC46B;
+  --color-category-3: #E4798F;
+  --color-category-4: #6FA8FF;
+  --color-category-5: #BC8CFF;
+  --color-category-6: #E8D9A6;
+  --color-chart-1: #A46BFF;
+  --color-chart-2: #FFC46B;
+  --color-chart-3: #E4798F;
+  --color-chart-4: #6FA8FF;
+  --color-chart-5: #BC8CFF;
+  --color-chart-6: #E8D9A6;
+}
+
+:root[data-reward-theme="gold-black"] .dashboard-hero-action {
+  background: linear-gradient(180deg, #FFD28A, #F2A845);
+  color: #1A1206;
+  border: 1px solid rgb(255 255 255 / 30%);
+  box-shadow: 0 10px 26px rgb(242 168 69 / 35%), inset 0 1px 0 rgb(255 255 255 / 45%);
+}
+
+:root[data-reward-theme="gold-black"] .dashboard-hero-action:hover {
+  background: linear-gradient(180deg, #FFDDA3, #FFB85C);
+  box-shadow: 0 12px 30px rgb(242 168 69 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%);
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > *:nth-child(3) {
+  background: linear-gradient(180deg, #1B1530, #151024);
+  border-color: color-mix(in srgb, #FFC46B 34%, var(--color-border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 16px 34px rgb(0 0 0 / 50%);
+}
+
+:root[data-reward-theme="gold-black"] .transaction-row > div.text-accent span.text-text {
+  color: var(--color-income);
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(3) > span[style] {
+  background-color: var(--color-chart-1) !important;
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(3) .bg-chart-3 {
+  background-color: var(--color-chart-1) !important;
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) > span[style] {
+  background-color: var(--color-chart-4) !important;
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) .bg-chart-3 {
+  background-color: var(--color-chart-4) !important;
+}
+
+:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) .text-chart-3 {
+  color: var(--color-chart-4) !important;
+}

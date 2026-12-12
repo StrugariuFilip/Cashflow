@@ -5,7 +5,7 @@ export const REWARDS_UPDATED_EVENT = "cashflow:rewards-updated";
 export const COPPER_LEDGER_THEME_ID = "copper-ledger";
 export const COPPER_LEDGER_ACCENT = "#c98a55";
 export const GOLD_BLACK_THEME_ID = "gold-black";
-export const GOLD_BLACK_ACCENT = "#c47788";
+export const GOLD_BLACK_ACCENT = "#E4798F";
 export const ORBIT_FRAME_ID = "orbit-frame";
 export const DAILY_TRANSACTION_QUEST_POINTS = 25;
 export const FIRST_GOAL_POINTS = 50;
@@ -174,7 +174,6 @@ export function setOrbitFrameEnabled(enabled: boolean) {
 
 export function applyEquippedRewardTheme() {
   if (typeof document === "undefined") return;
-  const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   const rootStyle = document.documentElement.style;
   const rewardThemeProperties = [
     "--color-background", "--color-surface", "--color-border", "--color-text", "--color-muted",
@@ -185,36 +184,13 @@ export function applyEquippedRewardTheme() {
   rewardThemeProperties.forEach((property) => rootStyle.removeProperty(property));
   delete document.documentElement.dataset.rewardTheme;
 
+  if (!getToken()) return;
+
+  const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   if (!equippedThemeId || !unlockedRewardIds.includes(equippedThemeId)) return;
   if (equippedThemeId === COPPER_LEDGER_THEME_ID) {
     rootStyle.setProperty("--color-accent", COPPER_LEDGER_ACCENT);
   } else if (equippedThemeId === GOLD_BLACK_THEME_ID) {
-    const goldBlack = {
-      "--color-background": "#100b0e",
-      "--color-surface": "#1b1217",
-      "--color-border": "#422a33",
-      "--color-text": "#f3e9eb",
-      "--color-muted": "#b6a2a8",
-      "--color-primary": "#b12f4d",
-      "--color-primary-hover": "#c64c66",
-      "--color-accent": "#c47788",
-      "--color-danger": "#c34b5b",
-      "--color-income": "#6e9f91",
-      "--color-expense": "#c35a65",
-      "--color-category-1": "#b93653",
-      "--color-category-2": "#a95462",
-      "--color-category-3": "#b76543",
-      "--color-category-4": "#874656",
-      "--color-category-5": "#9b7049",
-      "--color-category-6": "#c17e77",
-      "--color-chart-1": "#b93653",
-      "--color-chart-2": "#a95462",
-      "--color-chart-3": "#b76543",
-      "--color-chart-4": "#874656",
-      "--color-chart-5": "#9b7049",
-      "--color-chart-6": "#c17e77",
-    };
-    Object.entries(goldBlack).forEach(([property, value]) => rootStyle.setProperty(property, value));
     document.documentElement.dataset.rewardTheme = GOLD_BLACK_THEME_ID;
   } else {
     delete document.documentElement.dataset.rewardTheme;

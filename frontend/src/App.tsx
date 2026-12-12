@@ -27,9 +27,11 @@ export default function App() {
     applyMode(getSavedMode());
     applyEquippedRewardTheme();
     window.addEventListener(REWARDS_UPDATED_EVENT, applyEquippedRewardTheme);
+    window.addEventListener("cashflow:session-changed", applyEquippedRewardTheme);
     window.addEventListener("storage", applyEquippedRewardTheme);
     return () => {
       window.removeEventListener(REWARDS_UPDATED_EVENT, applyEquippedRewardTheme);
+      window.removeEventListener("cashflow:session-changed", applyEquippedRewardTheme);
       window.removeEventListener("storage", applyEquippedRewardTheme);
     };
   }, []);
