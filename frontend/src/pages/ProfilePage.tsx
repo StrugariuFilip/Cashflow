@@ -6,6 +6,8 @@ import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import { API_URL } from "../lib/api";
 import { clearToken, getToken } from "../lib/auth";
+import { getEquippedProfileFrame, getEquippedRewardTitle, REWARDS_UPDATED_EVENT } from "../lib/rewards";
+import { getShowRewardsTag, REWARDS_TAG_SETTING_EVENT } from "../lib/preferences";
 
 type UserProfile = {
   id: number;
@@ -32,7 +34,30 @@ export default function ProfilePage() {
   const [removingPhoto, setRemovingPhoto] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
+  const [rewardTitle, setRewardTitle] = useState(getEquippedRewardTitle);
+  const [hasOrbitFrame, setHasOrbitFrame] = useState(Boolean(getEquippedProfileFrame()));
+  const [showRewardsTag, setShowRewardsTag] = useState(getShowRewardsTag);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const refreshTitle = () => setRewardTitle(getEquippedRewardTitle());
+    const refreshFrame = () => setHasOrbitFrame(Boolean(getEquippedProfileFrame()));
+    const refreshTagPreference = () => setShowRewardsTag(getShowRewardsTag());
+    window.addEventListener(REWARDS_UPDATED_EVENT, refreshTitle);
+    window.addEventListener(REWARDS_UPDATED_EVENT, refreshFrame);
+    window.addEventListener("storage", refreshTitle);
+    window.addEventListener("storage", refreshFrame);
+    window.addEventListener(REWARDS_TAG_SETTING_EVENT, refreshTagPreference);
+    window.addEventListener("storage", refreshTagPreference);
+    return () => {
+      window.removeEventListener(REWARDS_UPDATED_EVENT, refreshTitle);
+      window.removeEventListener(REWARDS_UPDATED_EVENT, refreshFrame);
+      window.removeEventListener("storage", refreshTitle);
+      window.removeEventListener("storage", refreshFrame);
+      window.removeEventListener(REWARDS_TAG_SETTING_EVENT, refreshTagPreference);
+      window.removeEventListener("storage", refreshTagPreference);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -216,17 +241,26 @@ export default function ProfilePage() {
         <section className="profile-identity-card relative min-w-0 overflow-hidden rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 items-center gap-5">
-              <div className="profile-avatar relative size-20 shrink-0 overflow-hidden rounded-full border-2 border-border bg-background text-xl font-bold text-accent sm:size-24">
-                {visiblePhoto ? (
-                  <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} width={96} height={96} className="size-full object-cover" />
-                ) : (
-                  <span className="flex size-full items-center justify-center">{initials}</span>
-                )}
+              <div className={`relative size-[88px] shrink-0 rounded-full p-1 sm:size-[104px] ${hasOrbitFrame ? "profile-orbit-frame-active" : ""}`}>
+                {hasOrbitFrame && <span className="profile-orbit-frame-track pointer-events-none absolute -inset-1 rounded-full" aria-hidden="true" />}
+                <div className={`profile-avatar relative size-full overflow-hidden rounded-full border-2 bg-background text-xl font-bold text-accent transition-all duration-300 ${hasOrbitFrame ? "border-background" : "border-border"}`}>
+                  {visiblePhoto ? (
+                    <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} width={96} height={96} className="size-full object-cover" />
+                  ) : (
+                    <span className="flex size-full items-center justify-center">{initials}</span>
+                  )}
+                </div>
+                {hasOrbitFrame && <span className="pointer-events-none absolute inset-0 rounded-full border border-chart-3/75 shadow-[0_0_20px_color-mix(in_srgb,var(--color-chart-3)_45%,transparent)]" aria-hidden="true" />}
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">CashFlow profile</p>
                 <h2 className="mt-1 truncate text-2xl font-bold tracking-tight text-text">{loading ? "Loading…" : fullName || "Your account"}</h2>
                 <p className="mt-1 truncate text-sm text-muted">{profile?.email ?? "Personal CashFlow account"}</p>
+                {showRewardsTag && <Link to="/rewards" className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition hover:border-accent/50 hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                  <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
+                  <span className="truncate">{rewardTitle ?? "CashFlow member"}</span>
+                  <span className="shrink-0 text-muted">· Rewards</span>
+                </Link>}
               </div>
             </div>
 
@@ -282,7 +316,7 @@ export default function ProfilePage() {
 
           <div className="mt-5 flex min-w-0 items-start gap-2 border-t border-border/70 pt-4 text-xs text-muted">
             <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-accent/10 text-[10px] text-accent" aria-hidden="true">✓</span>
-            <p className="min-w-0 break-words"><span className="font-semibold text-text">Private account.</span> Your profile and transactions are visible only to you.</p>
+            <p className="min-w-0 break-words"><span className="font-semibold text-text">Private account.</span> Your financial details stay private; only your display name and earned XP appear on the leaderboard.</p>
           </div>
         </section>
 

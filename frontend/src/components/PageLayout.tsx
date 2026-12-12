@@ -211,6 +211,8 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     ? "Here is your financial overview."
     : location.pathname === "/transactions"
       ? "Review and manage your activity."
+      : location.pathname === "/rewards"
+        ? "A preview of habit rewards."
       : location.pathname === "/profile"
         ? "Your CashFlow account details."
         : "Personalize your CashFlow experience.";
@@ -244,6 +246,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
               <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/transactions" kind="transactions" label="Transactions" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/goals" kind="goals" label="Goals & Budgets" onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarLink to="/rewards" kind="rewards" label="Progress & Rewards" onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
             <p className="mb-1 mt-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-8">General</p>
             <nav aria-label="Account navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
@@ -340,15 +343,16 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   );
 }
 
-function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
+function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "rewards" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
   return <NavLink to={to} onClick={onNavigate} className={({ isActive }) => `sidebar-link group/sidebar relative flex w-full shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
 }
 
-function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
+function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "rewards" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
   const paths = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
     transactions: <><path d="M5 7h14M5 12h14M5 17h9"/><circle cx="3" cy="7" r=".5"/><circle cx="3" cy="12" r=".5"/><circle cx="3" cy="17" r=".5"/></>,
     goals: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="M17.5 4.8 19 3.5"/></>,
+    rewards: <><path d="M12 3.5 14.4 8l5 .7-3.6 3.5.9 5-4.7-2.4-4.7 2.4.9-5-3.6-3.5 5-.7L12 3.5Z"/><path d="m9 18.3-1 2.2h8l-1-2.2"/></>,
     profile: <><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.2 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.2a7 7 0 0 1-.1 1.8Z" transform="translate(-1 -1) scale(1.08)"/></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,

@@ -9,6 +9,7 @@ import ThemedSelect from "../components/ThemedSelect";
 import { CSV_IMPORT_LIMIT, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
 import type { CategoryBudget } from "../types/financial";
 import { addBudgetOverrunNotification } from "../lib/notifications";
+import { awardRewardOnce, DAILY_TRANSACTION_QUEST_POINTS, getDailyTransactionQuestActionId } from "../lib/rewards";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import {
@@ -362,12 +363,17 @@ export default function TransactionsPage() {
       });
       if (!response.ok) throw new Error(await getErrorMessage(response));
       const imported = await response.json() as Transaction[];
+      const dailyQuestEarned = imported.length > 0
+        && awardRewardOnce(getDailyTransactionQuestActionId(), DAILY_TRANSACTION_QUEST_POINTS);
       setShowImport(false);
       setCsvFileName("");
       setCsvPreview(null);
       setPage(1);
       toast.success(`${imported.length} transactions imported.`, {
-        description: invalidImportRows.length ? `${invalidImportRows.length} invalid ${invalidImportRows.length === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
+        description: [
+          invalidImportRows.length ? `${invalidImportRows.length} invalid ${invalidImportRows.length === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
+          dailyQuestEarned ? `Daily transaction quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} points and XP.` : "",
+        ].filter(Boolean).join(" "),
       });
 
       const today = new Date();
@@ -480,12 +486,17 @@ export default function TransactionsPage() {
         throw new Error(await getErrorMessage(response));
       }
       const savedTransaction = await response.json() as Transaction;
+      let dailyQuestEarned = false;
+
+      if (!isEditing) {
+        dailyQuestEarned = awardRewardOnce(getDailyTransactionQuestActionId(), DAILY_TRANSACTION_QUEST_POINTS);
+      }
 
       if (budgetWouldBeExceeded && checkedBudget) {
         const overBy = formatAmount(budgetExceededBy);
         addBudgetOverrunNotification(savedTransaction.id, checkedBudget.category, overBy);
         toast.warning("Expense recorded above your limit", {
-          description: `${checkedBudget.category} is now ${overBy} over its monthly limit.`,
+          description: `${checkedBudget.category} is now ${overBy} over its monthly limit.${dailyQuestEarned ? ` Daily quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} pts and XP.` : ""}`,
         });
       }
 
@@ -512,6 +523,9 @@ export default function TransactionsPage() {
             : updateMethod === "PUT"
               ? "Transaction replaced."
               : "Transaction updated.",
+          !isEditing && dailyQuestEarned
+            ? { description: `Daily transaction quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} points and XP.` }
+            : undefined,
         );
       }
     } catch (err) {

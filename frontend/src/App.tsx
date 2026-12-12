@@ -10,8 +10,10 @@ import ProfilePage from "./pages/ProfilePage";
 import SettingsPage from "./pages/SettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import GoalsPage from "./pages/GoalsPage";
+import RewardsPage from "./pages/RewardsPage";
 import SessionExpirationWatcher from "./components/SessionExpirationWatcher";
 import { applyMode, applyTheme, getSavedMode, getSavedTheme } from "./lib/preferences";
+import { applyEquippedRewardTheme, REWARDS_UPDATED_EVENT } from "./lib/rewards";
 
 function Protected({ children }: { children: ReactNode }) {
   return getToken() ? <>{children}</> : <Navigate to="/login" replace />;
@@ -23,6 +25,13 @@ export default function App() {
   useEffect(() => {
     applyTheme(getSavedTheme());
     applyMode(getSavedMode());
+    applyEquippedRewardTheme();
+    window.addEventListener(REWARDS_UPDATED_EVENT, applyEquippedRewardTheme);
+    window.addEventListener("storage", applyEquippedRewardTheme);
+    return () => {
+      window.removeEventListener(REWARDS_UPDATED_EVENT, applyEquippedRewardTheme);
+      window.removeEventListener("storage", applyEquippedRewardTheme);
+    };
   }, []);
 
   return (
@@ -59,6 +68,14 @@ export default function App() {
           element={
             <Protected>
               <GoalsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/rewards"
+          element={
+            <Protected>
+              <RewardsPage />
             </Protected>
           }
         />

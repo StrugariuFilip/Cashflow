@@ -703,7 +703,7 @@ export default function DashboardPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  <span className="rounded-xl border border-accent/30 bg-accent/15 px-3 py-1.5 text-xs font-bold text-accent">
+                  <span className="dashboard-net-badge rounded-xl border px-3 py-1.5 text-xs font-bold">
                     {formatAmount(overviewIncome - overviewExpenses)} net
                   </span>
                   {overviewMode !== "daily" && <div className="inline-flex items-center gap-1 rounded-xl border border-border bg-background/60 p-1" aria-label="Chart zoom controls">
@@ -716,16 +716,16 @@ export default function DashboardPage() {
               </div>
 
               <div className="mt-5 flex flex-wrap gap-4 text-sm">
-                <Legend color="var(--color-accent)" label="Income" />
-                <Legend color="var(--color-primary)" label="Expenses" />
+                <Legend color="var(--color-income)" label="Income" />
+                <Legend color="var(--color-expense)" label="Expenses" />
               </div>
 
               {overviewMode === "daily" ? (
                 <div className="mt-5 grid min-h-[260px] grid-cols-2 gap-5 rounded-2xl bg-background/45 p-5 sm:gap-8 sm:px-10">
                   {!hasOverviewData && <p className="col-span-2 self-center text-center text-sm text-muted">No transactions were recorded on this day.</p>}
                   {[
-                    { label: "Income", amount: overviewIncome, color: "var(--color-accent)" },
-                    { label: "Expenses", amount: overviewExpenses, color: "var(--color-primary)" },
+                    { label: "Income", amount: overviewIncome, color: "var(--color-income)" },
+                    { label: "Expenses", amount: overviewExpenses, color: "var(--color-expense)" },
                   ].map((item) => {
                     const maximum = Math.max(overviewIncome, overviewExpenses, 1);
                     const barHeight = item.amount > 0 ? Math.max(8, (item.amount / maximum) * 158) : 0;
@@ -746,8 +746,8 @@ export default function DashboardPage() {
                   {[42, 86, 130, 175, 220].map((y, index) => <g key={y}><line x1="42" x2="596" y1={y} y2={y} stroke="var(--color-border)" strokeOpacity=".62" strokeDasharray="3 5"/><text x="4" y={y + 4} fill="var(--color-muted)" fontSize="10">{formatAmount((chartScaleMax / 4) * (4 - index))}</text></g>)}
                   {chartZoom > 1 && <text x="596" y="32" textAnchor="end" fill="var(--color-muted)" fontSize="9">Zoomed in · larger values may be outside the chart</text>}
                   {!hasOverviewData && <text x="320" y="132" textAnchor="middle" fill="var(--color-muted)" fontSize="13">No transaction data for {periodLabel}</text>}
-                  <path className="dashboard-chart-line dashboard-chart-line-income" d={chartPath("income")} fill="none" stroke="var(--color-accent)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-accent))" : undefined, transition: "filter 160ms ease" }} />
-                  <path className="dashboard-chart-line dashboard-chart-line-expense" d={chartPath("expenses")} fill="none" stroke="var(--color-primary)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-primary))" : undefined, transition: "filter 160ms ease" }} />
+                  <path className="dashboard-chart-line dashboard-chart-line-income" d={chartPath("income")} fill="none" stroke="var(--color-income)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-income))" : undefined, transition: "filter 160ms ease" }} />
+                  <path className="dashboard-chart-line dashboard-chart-line-expense" d={chartPath("expenses")} fill="none" stroke="var(--color-expense)" strokeDasharray="7 5" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" style={{ filter: hoveredPoint ? "drop-shadow(0 0 8px var(--color-expense))" : undefined, transition: "filter 160ms ease" }} />
                   {chartReport.map((point, index) => {
                     const x = chartX(index);
                     const incomeY = chartY(point.income);
@@ -757,8 +757,8 @@ export default function DashboardPage() {
                     return <g key={point.key}>
                     <rect x={x - Math.max(8, chartGap / 2)} y="35" width={Math.max(16, chartGap)} height="190" fill="transparent" onMouseEnter={() => setHoveredPointKey(point.key)} onMouseLeave={() => setHoveredPointKey(null)} onFocus={() => setHoveredPointKey(point.key)} onBlur={() => setHoveredPointKey(null)} tabIndex={0} role="img" aria-label={`${point.label}: income ${formatAmount(point.income)}, expenses ${formatAmount(point.expenses)}`} className="cursor-crosshair" />
                       {isHovered && <line x1={x} x2={x} y1="38" y2="225" stroke="var(--color-muted)" strokeOpacity=".35" strokeDasharray="3 4" pointerEvents="none" />}
-                      <circle cx={x} cy={incomeY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-accent)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-accent))" : undefined, transition: "filter 160ms ease" }} />
-                      <circle cx={x} cy={expenseY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-primary)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-primary))" : undefined, transition: "filter 160ms ease" }} />
+                      <circle cx={x} cy={incomeY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-income)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-income))" : undefined, transition: "filter 160ms ease" }} />
+                      <circle cx={x} cy={expenseY} r={isHovered ? "6" : "3.5"} fill="var(--color-surface)" stroke="var(--color-expense)" strokeWidth="2.5" pointerEvents="none" style={{ filter: isHovered ? "drop-shadow(0 0 7px var(--color-expense))" : undefined, transition: "filter 160ms ease" }} />
                       {showAxisLabel && <text x={x} y="250" textAnchor="middle" fill={isHovered ? "var(--color-text)" : "var(--color-muted)"} fontSize="10" pointerEvents="none">{point.label}</text>}
                     </g>;
                   })}
@@ -766,7 +766,7 @@ export default function DashboardPage() {
                     const index = chartReport.findIndex((point) => point.key === hoveredPoint.key);
                     const x = chartX(index);
                     const left = Math.max(44, Math.min(424, x - 86));
-                    return <g pointerEvents="none"><rect x={left} y="5" width="172" height="45" rx="8" fill="var(--color-surface)" stroke="var(--color-border)"/><text x={left + 10} y="15" fill="var(--color-muted)" fontSize="9">{overviewMode === "yearly" ? hoveredPoint.label : overviewMode === "monthly" ? `${fullMonthNames[selectedMonth]} ${hoveredPoint.label}` : `${hoveredPoint.label}, ${hoveredPoint.key.slice(5)}`}</text><circle cx={left + 12} cy="27" r="3" fill="var(--color-accent)"/><text x={left + 21} y="30" fill="var(--color-text)" fontSize="10" fontWeight="600">Income  {formatAmount(hoveredPoint.income)}</text><circle cx={left + 12} cy="40" r="3" fill="var(--color-primary)"/><text x={left + 21} y="43" fill="var(--color-text)" fontSize="10" fontWeight="600">Expenses  {formatAmount(hoveredPoint.expenses)}</text></g>;
+                    return <g pointerEvents="none"><rect x={left} y="5" width="172" height="45" rx="8" fill="var(--color-surface)" stroke="var(--color-border)"/><text x={left + 10} y="15" fill="var(--color-muted)" fontSize="9">{overviewMode === "yearly" ? hoveredPoint.label : overviewMode === "monthly" ? `${fullMonthNames[selectedMonth]} ${hoveredPoint.label}` : `${hoveredPoint.label}, ${hoveredPoint.key.slice(5)}`}</text><circle cx={left + 12} cy="27" r="3" fill="var(--color-income)"/><text x={left + 21} y="30" fill="var(--color-text)" fontSize="10" fontWeight="600">Income  {formatAmount(hoveredPoint.income)}</text><circle cx={left + 12} cy="40" r="3" fill="var(--color-expense)"/><text x={left + 21} y="43" fill="var(--color-text)" fontSize="10" fontWeight="600">Expenses  {formatAmount(hoveredPoint.expenses)}</text></g>;
                   })()}
                 </svg>
               </div>
@@ -966,16 +966,16 @@ function SummaryCard({
 }) {
   const tone = {
     income: {
-      dot: "bg-accent",
-      amount: "text-accent",
-      stripe: "var(--color-accent)",
+      dot: "bg-cashflow-income",
+      amount: "text-cashflow-income",
+      stripe: "var(--color-income)",
       icon: "+",
       hint: "Money coming in",
     },
     expense: {
-      dot: "bg-primary",
-      amount: "text-primary",
-      stripe: "var(--color-primary)",
+      dot: "bg-cashflow-expense",
+      amount: "text-cashflow-expense",
+      stripe: "var(--color-expense)",
       icon: "−",
       hint: "Money going out",
     },
