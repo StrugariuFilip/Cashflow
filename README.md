@@ -52,6 +52,10 @@
 - Completed savings goals receive a distinct completed state and a notification. Goal contributions update goal progress only; they do not create transactions.
 - Each savings goal with a target date shows a live countdown and can send in-app reminders about one month, one week, and three days before the deadline. Reminders can be enabled or disabled per goal.
 
+**Progress and rewards**
+- Earn XP from daily transaction quests, check-ins, savings goals, monthly limits, and weekly challenges.
+- Unlock profile titles, frames, and themes; the Rewards page includes a privacy-limited XP leaderboard that shows display names and XP only.
+
 ---
 
 ## Tech Stack
@@ -223,6 +227,8 @@ Dashboard, transaction, and profile routes require `Authorization: Bearer <token
 | POST | `/api/v1/auth/password-reset/request` | – | Requests a one-time reset link |
 | POST | `/api/v1/auth/password-reset/confirm` | – | Sets a new password using a valid reset token |
 | GET | `/api/v1/users/me` | ✔ | Gets the authenticated user's profile |
+| GET | `/api/v1/users/leaderboard` | ✔ | Lists display names and verified reward XP only |
+| POST | `/api/v1/users/me/reward-claims` | ✔ | Claims a fixed XP reward after validating the related action |
 | PATCH | `/api/v1/users/me` | ✔ | Updates the user's first and last name |
 | PUT | `/api/v1/users/me/avatar` | ✔ | Uploads a JPG, PNG, or WebP profile photo (up to 2 MB) |
 | DELETE | `/api/v1/users/me/avatar` | ✔ | Removes the profile photo |

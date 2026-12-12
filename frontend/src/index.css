@@ -693,6 +693,20 @@ a {
   transition: transform 260ms cubic-bezier(.2,.8,.2,1), box-shadow 260ms ease;
 }
 
+.profile-orbit-frame-active {
+  background: conic-gradient(from 25deg, var(--color-accent), var(--color-chart-3), var(--color-primary), var(--color-accent));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 13%, transparent), 0 0 28px color-mix(in srgb, var(--color-chart-3) 34%, transparent);
+}
+
+.profile-orbit-frame-track {
+  border: 1px dashed color-mix(in srgb, var(--color-chart-3) 75%, var(--color-text));
+  animation: profile-orbit-spin 12s linear infinite;
+}
+
+@keyframes profile-orbit-spin {
+  to { transform: rotate(360deg); }
+}
+
 .profile-identity-card:hover .profile-avatar {
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-accent) 14%, transparent), 0 0 40px color-mix(in srgb, var(--color-accent) 24%, transparent);
   transform: translateY(-2px) scale(1.03);
@@ -974,7 +988,177 @@ a {
   to { opacity: 1; transform: translateY(0) rotate(0) scale(1); }
 }
 
+@keyframes reward-unlocked-pop {
+  0% { opacity: .7; transform: scale(.97); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 40%, transparent); }
+  55% { opacity: 1; transform: scale(1.015); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent) 0%, transparent), 0 0 36px color-mix(in srgb, var(--color-accent) 25%, transparent); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 transparent; }
+}
+
+.reward-unlocked-pop {
+  animation: reward-unlocked-pop 720ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.reward-owned-badge {
+  border-color: color-mix(in srgb, var(--color-income) 36%, var(--color-border));
+  background: color-mix(in srgb, var(--color-income) 12%, var(--color-surface));
+  color: var(--color-income);
+}
+
+.reward-card-owned {
+  border-color: color-mix(in srgb, var(--color-income) 38%, var(--color-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-income) 7%, var(--color-surface)), var(--color-surface) 58%);
+}
+
+.reward-card-owned::before,
+.reward-card-locked::before {
+  position: absolute;
+  inset: 18px auto 18px 0;
+  width: 3px;
+  border-radius: 0 999px 999px 0;
+  content: "";
+}
+
+.reward-card-owned::before { background: var(--color-income); }
+
+.reward-card-locked {
+  border-color: color-mix(in srgb, var(--color-danger) 22%, var(--color-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-danger) 4%, var(--color-surface)), var(--color-surface) 58%);
+}
+
+.reward-card-locked::before { background: color-mix(in srgb, var(--color-danger) 70%, var(--color-muted)); }
+
+.reward-locked-badge {
+  border-color: color-mix(in srgb, var(--color-danger) 34%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 9%, var(--color-background));
+  color: color-mix(in srgb, var(--color-danger) 75%, var(--color-text));
+}
+
+.reward-owned-badge-new {
+  animation: reward-badge-pop 640ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.reward-card-owned .reward-action-button {
+  border-color: color-mix(in srgb, var(--color-income) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-income) 12%, var(--color-background));
+  color: var(--color-income);
+}
+
+.reward-card-owned:hover .reward-action-button {
+  color: var(--color-income);
+  background: color-mix(in srgb, var(--color-income) 10%, var(--color-surface));
+}
+
+.reward-card-owned:hover .reward-action-check,
+.reward-card-owned:hover .reward-owned-check {
+  animation: reward-check-pop 480ms cubic-bezier(.2,.8,.2,1) both;
+}
+
+.reward-card-locked:hover .reward-lock-icon {
+  animation: reward-lock-rattle 480ms ease-in-out both;
+  transform-origin: 50% 25%;
+}
+
+.reward-card-locked .reward-action-button {
+  border-color: color-mix(in srgb, var(--color-danger) 36%, var(--color-border));
+  background: color-mix(in srgb, var(--color-danger) 8%, var(--color-background));
+  color: color-mix(in srgb, var(--color-danger) 78%, var(--color-text));
+}
+
+.reward-card-locked .reward-action-button:disabled { opacity: .78; }
+
+.reward-card-locked .reward-locked-badge .reward-status-lock {
+  animation: reward-lock-idle 3.2s ease-in-out infinite;
+}
+
+.reward-card-owned .reward-owned-check,
+.reward-card-owned .reward-action-check {
+  animation: reward-check-idle 3s ease-in-out infinite;
+}
+
+.palette-option > button {
+  border-color: transparent;
+}
+
+.palette-option-active > button {
+  border-color: color-mix(in srgb, var(--color-accent) 60%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 7%, var(--color-surface));
+}
+
+.palette-option:not(.palette-option-active):not(.palette-option-locked) > button:hover {
+  border-color: var(--color-border);
+  background: color-mix(in srgb, var(--color-background) 50%, transparent);
+}
+
+.palette-option-locked > div {
+  border-color: color-mix(in srgb, var(--color-danger) 26%, var(--color-border));
+  background: linear-gradient(110deg, color-mix(in srgb, var(--color-danger) 6%, var(--color-surface)), var(--color-surface) 72%);
+}
+
+.palette-locked-icon {
+  color: var(--color-danger);
+  animation: reward-lock-idle 3.2s ease-in-out infinite;
+}
+
+.palette-locked-label {
+  background: color-mix(in srgb, var(--color-danger) 13%, var(--color-background));
+  color: var(--color-danger);
+}
+
+.palette-special-badge {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent) 16%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 10%, var(--color-background)));
+  color: var(--color-accent);
+}
+
+.palette-rewards-link {
+  border-color: color-mix(in srgb, var(--color-primary) 38%, var(--color-border));
+  background: color-mix(in srgb, var(--color-primary) 13%, var(--color-background));
+  color: var(--color-primary);
+}
+
+.palette-rewards-link:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-background));
+}
+
+@keyframes reward-lock-idle {
+  0%, 78%, 100% { transform: translateY(0) rotate(0); }
+  84% { transform: translateY(-1px) rotate(-8deg); }
+  90% { transform: translateY(0) rotate(7deg); }
+  96% { transform: translateY(0) rotate(-3deg); }
+}
+
+@keyframes reward-check-idle {
+  0%, 82%, 100% { transform: scale(1); }
+  88% { transform: scale(1.2); }
+  94% { transform: scale(1); }
+}
+
+@keyframes reward-lock-rattle {
+  0%, 100% { transform: rotate(0) scale(1); }
+  25% { transform: rotate(-12deg) scale(1.08); }
+  50% { transform: rotate(10deg) scale(1.08); }
+  75% { transform: rotate(-6deg) scale(1.04); }
+}
+
+@keyframes reward-check-pop {
+  0% { transform: scale(.75); opacity: .65; }
+  55% { transform: scale(1.25); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes reward-badge-pop {
+  0% { transform: scale(.8); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .reward-lock-icon,
+  .reward-status-lock,
+  .reward-action-check,
+  .reward-owned-check,
+  .palette-locked-icon { animation: none !important; }
   .dashboard-aura,
   .dashboard-orbit-ring,
   .dashboard-orbit-core,
@@ -1029,8 +1213,21 @@ a {
   }
 }
 
-/* Category colors stay separate from the income (violet) and expense (orange) colors. */
+.text-cashflow-income { color: var(--color-income); }
+.bg-cashflow-income { background-color: var(--color-income); }
+.text-cashflow-expense { color: var(--color-expense); }
+.bg-cashflow-expense { background-color: var(--color-expense); }
+.dashboard-net-badge {
+  border-color: color-mix(in srgb, var(--color-income) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-income) 12%, transparent);
+  color: var(--color-income);
+}
+
+/* Category colors stay separate from the income and expense colors. */
 :root {
+  --color-income: var(--color-accent);
+  --color-expense: var(--color-primary);
+
   --color-category-1: #54c6d9;
   --color-category-2: #58c488;
   --color-category-3: #678df2;

@@ -7,6 +7,7 @@ import DatePicker from "../components/DatePicker";
 import ThemedSelect from "../components/ThemedSelect";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
+import { awardRewardOnce, COMPLETED_GOAL_POINTS, FIRST_BUDGET_POINTS, FIRST_GOAL_POINTS, markRewardActionClaimed } from "../lib/rewards";
 import {
   addGoalCompletedNotification,
   getDaysUntilDate,
@@ -87,6 +88,8 @@ export default function GoalsPage() {
     ]);
     setGoals(goalData);
     setBudgets(budgetData);
+    if (goalData.length > 0) markRewardActionClaimed("first-goal-created");
+    if (budgetData.length > 0) markRewardActionClaimed("first-budget-created");
   }, []);
 
   useEffect(() => {
@@ -142,10 +145,22 @@ export default function GoalsPage() {
       });
       const newlyCompleted = editingGoal !== null
         && editingGoal.progress_percentage < 100
-        && savedGoal.progress_percentage >= 100
-        && addGoalCompletedNotification(savedGoal.id, savedGoal.title);
-      if (newlyCompleted) toast.success("Savings goal completed", { description: `${savedGoal.title} reached its target.` });
-      else toast.success(editingGoal ? "Savings goal updated." : "Savings goal created.");
+        && savedGoal.progress_percentage >= 100;
+      if (newlyCompleted) {
+        addGoalCompletedNotification(savedGoal.id, savedGoal.title);
+        const rewardEarned = awardRewardOnce(`goal-completed:${savedGoal.id}`, COMPLETED_GOAL_POINTS);
+        toast.success("Savings goal completed", {
+          description: rewardEarned
+            ? `${savedGoal.title} reached its target · +${COMPLETED_GOAL_POINTS} points and XP.`
+            : `${savedGoal.title} reached its target.`,
+        });
+      } else {
+        const firstGoalReward = !editingGoal && goals.length === 0
+          && awardRewardOnce("first-goal-created", FIRST_GOAL_POINTS);
+        toast.success(editingGoal ? "Savings goal updated." : "Savings goal created.", firstGoalReward
+          ? { description: `First savings goal bonus · +${FIRST_GOAL_POINTS} points and XP.` }
+          : undefined);
+      }
       setDialog(null);
       await loadData();
     } catch (error) {
@@ -165,7 +180,11 @@ export default function GoalsPage() {
           ? { monthly_limit: budgetLimit }
           : { category: budgetCategory, monthly_limit: budgetLimit }),
       });
-      toast.success(editingBudget ? "Monthly limit updated." : "Monthly limit created.");
+      const firstBudgetReward = !editingBudget && budgets.length === 0
+        && awardRewardOnce("first-budget-created", FIRST_BUDGET_POINTS);
+      toast.success(editingBudget ? "Monthly limit updated." : "Monthly limit created.", firstBudgetReward
+        ? { description: `First monthly limit bonus · +${FIRST_BUDGET_POINTS} points and XP.` }
+        : undefined);
       setDialog(null);
       await loadData();
     } catch (error) {
@@ -185,9 +204,16 @@ export default function GoalsPage() {
         body: JSON.stringify({ amount: contribution, description: contributionDescription.trim() || null }),
       });
       const newlyCompleted = activeGoal.progress_percentage < 100
-        && savedGoal.progress_percentage >= 100
-        && addGoalCompletedNotification(savedGoal.id, savedGoal.title);
-      if (newlyCompleted) toast.success("Savings goal completed", { description: `${savedGoal.title} reached its target.` });
+        && savedGoal.progress_percentage >= 100;
+      if (newlyCompleted) {
+        addGoalCompletedNotification(savedGoal.id, savedGoal.title);
+        const rewardEarned = awardRewardOnce(`goal-completed:${savedGoal.id}`, COMPLETED_GOAL_POINTS);
+        toast.success("Savings goal completed", {
+          description: rewardEarned
+            ? `${savedGoal.title} reached its target · +${COMPLETED_GOAL_POINTS} points and XP.`
+            : `${savedGoal.title} reached its target.`,
+        });
+      }
       else toast.success("Savings progress updated.");
       setDialog(null);
       setActiveGoal(null);

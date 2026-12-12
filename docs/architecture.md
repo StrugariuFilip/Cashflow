@@ -130,6 +130,13 @@ savings_contributions
 ├── amount      NUMERIC(12, 2), positive
 ├── description VARCHAR(240), optional
 └── created_at  TIMESTAMP WITH TIME ZONE
+
+reward_claims
+├── id         INTEGER, primary key
+├── user_id    INTEGER, foreign key → users.id
+├── action_id  VARCHAR(100), unique per user
+├── xp         INTEGER, server-validated award
+└── created_at TIMESTAMP WITH TIME ZONE
 ```
 
 Passwords and reset tokens are never stored in plain text. Profile photos are currently stored as data URLs in the user's `avatar_data` database field. Amounts are positive; transaction type determines whether an amount is income or expense.
@@ -163,6 +170,8 @@ These endpoints require authentication:
 - `PATCH /me` updates the first and last name.
 - `PUT /me/avatar` uploads a JPG, PNG, or WebP image up to 2 MB.
 - `DELETE /me/avatar` removes the profile photo.
+- `GET /leaderboard` lists account display names and verified XP totals only; it does not return email addresses, photos, or financial data.
+- `POST /me/reward-claims` validates and records a fixed XP award once per account and action.
 
 ### Transactions and dashboard (`/api/v1`)
 
@@ -216,7 +225,7 @@ API errors use a consistent JSON envelope with `detail`, a stable `code`, and an
 
 ## Database Migrations
 
-Alembic migration scripts are stored in `backend/migrations/versions/`. Current revisions create the initial schema, add user names, add profile-avatar storage, add password-reset tokens plus token-version tracking, add savings goals and category budgets, and create a contribution history. Existing saved balances are preserved as a single history entry when history tracking is introduced. Apply pending changes from the repository root with:
+Alembic migration scripts are stored in `backend/migrations/versions/`. Current revisions create the initial schema, add user names, add profile-avatar storage, add password-reset tokens plus token-version tracking, add savings goals and category budgets, create a contribution history, and store verified XP reward claims for the leaderboard. Apply pending changes from the repository root with:
 
 ```powershell
 py -3.15 -m alembic -c backend\alembic.ini upgrade head
