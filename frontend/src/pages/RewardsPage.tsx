@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link } from "react-router";
+import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
-import { claimRewardOnServer, getDailyTransactionQuestActionId, getRewardStorageKey, REWARDS_UPDATED_EVENT, saveRewardProgress } from "../lib/rewards";
+import { awardRewardOnce, claimRewardOnServer, getDailyTransactionQuestActionId, getRewardStorageKey, REWARDS_UPDATED_EVENT, saveRewardProgress, syncRewardCosmetics } from "../lib/rewards";
 
 type Reward = {
   id: string;
@@ -27,7 +28,7 @@ type PreviewProgress = {
   claimedActions: string[];
 };
 
-type LeaderboardEntry = { name: string; xp: number };
+type LeaderboardEntry = { user_id: number; name: string; xp: number; avatar_data: string | null; equipped_title_id: string | null; equipped_profile_frame_id: string | null; relationship: "none" | "outgoing" | "incoming" | "friends" | "self" };
 
 type UserProfile = {
   first_name: string;
@@ -37,14 +38,6 @@ type UserProfile = {
 };
 
 const rewards: Reward[] = [
-  {
-    id: "copper-ledger",
-    name: "Copper Ledger",
-    description: "A warm accent for your CashFlow workspace.",
-    cost: 550,
-    type: "Theme",
-    accent: "#c98a55",
-  },
   {
     id: "gold-black",
     name: "Cherry Noir",
@@ -143,7 +136,7 @@ function readProgress(): PreviewProgress {
       checkinDates: [...new Set(checkinDates)],
       claimedChallengeWeek: saved.claimedChallengeWeek ?? (saved.challengeClaimed ? getWeekKey() : null),
       unlockedRewards: Array.isArray(saved.unlockedRewards) ? saved.unlockedRewards : [],
-      equippedThemeId: saved.equippedThemeId ?? (saved.equippedRewardId === "copper-ledger" ? "copper-ledger" : null),
+      equippedThemeId: saved.equippedThemeId === "copper-ledger" ? null : saved.equippedThemeId ?? null,
       equippedTitleId: saved.equippedTitleId ?? (saved.equippedRewardId === "steady-builder" ? "steady-builder" : null),
       equippedProfileFrameId: saved.equippedProfileFrameId ?? (saved.equippedRewardId === "orbit-frame" ? "orbit-frame" : null),
       claimedActions: Array.isArray(saved.claimedActions) ? saved.claimedActions : [],
@@ -180,25 +173,26 @@ function getWeekDays() {
 }
 
 export default function RewardsPage() {
-  const [searchParams] = useSearchParams();
-  const requestedTab = searchParams.get("tab");
   const [progress, setProgress] = useState(readProgress);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
   const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(true);
   const [leaderboardError, setLeaderboardError] = useState("");
+  const [friendRequestsSent, setFriendRequestsSent] = useState<number[]>([]);
+  const [addingFriendId, setAddingFriendId] = useState<number | null>(null);
   const [hasFirstTransaction, setHasFirstTransaction] = useState<boolean | null>(null);
   const [hasSavingsGoal, setHasSavingsGoal] = useState<boolean | null>(null);
+  const [hasAcceptedFriend, setHasAcceptedFriend] = useState<boolean | null>(null);
+  const [hasGroupTask, setHasGroupTask] = useState<boolean | null>(null);
   const [notice, setNotice] = useState("");
   const [recentlyUnlockedRewardId, setRecentlyUnlockedRewardId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"overview" | "challenges" | "rewards">(
-    requestedTab === "challenges" || requestedTab === "rewards" ? requestedTab : "overview",
-  );
   const today = dateKey(new Date());
   const currentWeek = getWeekKey();
   const checkedInToday = progress.checkinDates.includes(today);
   const dailyTransactionQuestClaimed = progress.claimedActions.includes(getDailyTransactionQuestActionId());
+  const firstFriendQuestClaimed = progress.claimedActions.includes("first-friend-accepted");
+  const firstGroupQuestClaimed = progress.claimedActions.includes("first-group-task");
   const streak = getConsecutiveStreak(progress.checkinDates, today);
   const weekDays = useMemo(getWeekDays, []);
   const weekCount = weekDays.filter((day) => progress.checkinDates.includes(day.key)).length;
@@ -222,6 +216,37 @@ export default function RewardsPage() {
   const profileInitials = profile
     ? `${profile.first_name.slice(0, 1)}${profile.last_name.slice(0, 1)}`.toUpperCase()
     : "";
+
+  async function addLeaderboardPlayer(userId: number) {
+    setAddingFriendId(userId);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/social/requests`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` },
+        body: JSON.stringify({ user_id: userId }),
+      });
+      const data = await response.json().catch(() => ({})) as { detail?: string };
+      if (!response.ok) throw new Error(data.detail ?? "Could not send this friend request.");
+      setFriendRequestsSent((current) => [...current, userId]);
+      toast.success("Friend request sent.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not send this friend request.");
+    } finally {
+      setAddingFriendId(null);
+    }
+  }
+
+  useEffect(() => {
+    syncRewardCosmetics();
+  }, []);
+
+  useEffect(() => {
+    if (window.location.hash !== "#reward-gold-black") return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById("reward-gold-black")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -252,7 +277,20 @@ export default function RewardsPage() {
       .then((data) => { if (active && data) setHasSavingsGoal(data.length > 0); })
       .catch(() => undefined);
 
-    return () => { active = false; };
+    const loadQuestStatus = () => {
+      fetch(`${API_URL}/api/v1/users/me/quest-status`, { headers })
+        .then(async (response) => response.ok ? await response.json() as { has_accepted_friend: boolean; has_group_task: boolean } : null)
+        .then((data) => {
+          if (!active || !data) return;
+          setHasAcceptedFriend(data.has_accepted_friend);
+          setHasGroupTask(data.has_group_task);
+        })
+        .catch(() => undefined);
+    };
+    loadQuestStatus();
+    window.addEventListener("cashflow:social-updated", loadQuestStatus);
+
+    return () => { active = false; window.removeEventListener("cashflow:social-updated", loadQuestStatus); };
   }, []);
 
   useEffect(() => {
@@ -283,6 +321,14 @@ export default function RewardsPage() {
     saveRewardProgress(next);
     claimRewardOnServer(`check-in:${today}`);
     setNotice("Check-in recorded · 25 points and 25 XP added");
+  }
+
+  function claimCommunityQuest(actionId: "first-friend-accepted" | "first-group-task", eligible: boolean | null, points: number, label: string) {
+    if (!eligible || progress.claimedActions.includes(actionId)) return;
+    if (awardRewardOnce(actionId, points, points)) {
+      setProgress(readProgress());
+      setNotice(`${label} completed · ${points} points and ${points} XP added`);
+    }
   }
 
   function claimChallenge() {
@@ -389,30 +435,9 @@ export default function RewardsPage() {
           </div>
         </header>
 
-        <nav className="flex w-full flex-wrap gap-2 border-b border-border pb-3" role="tablist" aria-label="Rewards sections">
-          {([
-            ["overview", "Overview"],
-            ["challenges", "Challenges"],
-            ["rewards", "Rewards"],
-          ] as const).map(([tab, label]) => (
-            <button key={tab} id={`rewards-tab-${tab}`} type="button" role="tab" aria-controls={`rewards-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              const tabs = ["overview", "challenges", "rewards"] as const;
-              const currentIndex = tabs.indexOf(tab);
-              const direction = event.key === "ArrowRight" ? 1 : -1;
-              const nextTab = tabs[(currentIndex + direction + tabs.length) % tabs.length];
-              setActiveTab(nextTab);
-              document.getElementById(`rewards-tab-${nextTab}`)?.focus();
-            }} className={`cursor-pointer rounded-xl border px-5 py-3 text-sm transition ${activeTab === tab ? "border-accent/30 bg-accent/10 font-semibold text-text" : "border-transparent text-muted hover:border-border hover:bg-surface hover:text-text"}`}>
-              {label}
-            </button>
-          ))}
-        </nav>
+        {notice && <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>}
 
-        {notice && <p role="status" aria-live="polite" className="-mt-4 text-sm text-accent">{notice}</p>}
-
-        {activeTab === "overview" && <section id="rewards-panel-overview" aria-labelledby="rewards-tab-overview" tabIndex={0} className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2" role="tabpanel">
+        <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           <article className="relative overflow-hidden rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-7">
             <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex min-w-0 items-center gap-4 sm:gap-5">
@@ -466,22 +491,9 @@ export default function RewardsPage() {
             </div>
           </article>
 
-          <article className="lg:col-span-2 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-7">
-            <div className="flex items-end justify-between gap-4">
-              <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Community</p><h2 className="mt-1 text-xl font-semibold text-text">XP leaderboard</h2><p className="mt-1 text-sm text-muted">Ranked by earned XP. Only display names and XP are shown.</p></div>
-              <span className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">Top {Math.min(leaderboard.length, 50)}</span>
-            </div>
-            {leaderboardLoading ? <p className="mt-5 text-sm text-muted">Loading the leaderboard…</p> : leaderboardError ? <p role="alert" className="mt-5 rounded-2xl border border-danger/30 bg-danger/5 p-5 text-sm text-danger">{leaderboardError}</p> : leaderboard.length === 0 ? <p className="mt-5 rounded-2xl border border-dashed border-border p-5 text-sm text-muted">No one has earned shared XP yet. Complete a transaction quest, savings goal, or monthly limit to appear here.</p> : <ol className="mt-5 divide-y divide-border/70">
-              {leaderboard.map((entry, index) => <li key={`${entry.name}-${index}`} className="flex items-center gap-4 py-3.5">
-                <span className={`flex size-9 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums ${index < 3 ? "border-accent/35 bg-accent/10 text-accent" : "border-border bg-background text-muted"}`}>{String(index + 1).padStart(2, "0")}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{entry.name}</span>
-                <span className="shrink-0 text-sm font-semibold tabular-nums text-accent">{entry.xp.toLocaleString("en-US")} <span className="text-xs font-normal text-muted">XP</span></span>
-              </li>)}
-            </ol>}
-          </article>
-        </section>}
+        </section>
 
-        {activeTab === "challenges" && <section id="rewards-panel-challenges" aria-labelledby="rewards-tab-challenges" tabIndex={0} className="grid gap-5 lg:grid-cols-3" role="tabpanel">
+        <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
           <article className="flex flex-col rounded-[24px] border border-accent/25 bg-accent/5 p-5 shadow-sm sm:p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -498,6 +510,18 @@ export default function RewardsPage() {
                 <Link to="/transactions" className="inline-flex cursor-pointer items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Add a transaction</Link>
               )}
             </div>
+          </article>
+
+          <article className="flex flex-col rounded-[24px] border border-primary/25 bg-primary/5 p-5 shadow-sm sm:p-6">
+            <div className="flex items-start justify-between gap-4"><div><p className="text-sm text-primary">Community quest</p><h2 className="mt-1 text-xl font-semibold text-text">Make a friend</h2></div><span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">+40 pts · +40 XP</span></div>
+            <p className="mt-3 text-sm leading-6 text-muted">Send a friend request and have it accepted to earn your first friendship reward.</p>
+            <div className="mt-auto border-t border-border/70 pt-5">{firstFriendQuestClaimed ? <p className="text-sm font-semibold text-primary">Friend quest complete</p> : hasAcceptedFriend === null ? <p className="text-sm text-muted">Checking your friends…</p> : hasAcceptedFriend ? <button type="button" onClick={() => claimCommunityQuest("first-friend-accepted", hasAcceptedFriend, 40, "Friend quest")} className="cursor-pointer rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-background transition hover:bg-primary-hover">Claim 40 pts + 40 XP</button> : <Link to="/friends" className="inline-flex rounded-xl border border-primary/30 bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary transition hover:border-primary/55 hover:bg-primary/15">Find friends</Link>}</div>
+          </article>
+
+          <article className="flex flex-col rounded-[24px] border border-chart-3/25 bg-chart-3/5 p-5 shadow-sm sm:p-6">
+            <div className="flex items-start justify-between gap-4"><div><p className="text-sm text-chart-3">Group quest</p><h2 className="mt-1 text-xl font-semibold text-text">Complete a group task</h2></div><span className="rounded-full border border-chart-3/25 bg-chart-3/10 px-2.5 py-1 text-xs font-semibold text-chart-3">+50 pts · +50 XP</span></div>
+            <p className="mt-3 text-sm leading-6 text-muted">Add savings to a shared group goal to complete your first team task.</p>
+            <div className="mt-auto border-t border-border/70 pt-5">{firstGroupQuestClaimed ? <p className="text-sm font-semibold text-chart-3">Group quest complete</p> : hasGroupTask === null ? <p className="text-sm text-muted">Checking shared goals…</p> : hasGroupTask ? <button type="button" onClick={() => claimCommunityQuest("first-group-task", hasGroupTask, 50, "Group quest")} className="cursor-pointer rounded-xl bg-chart-3 px-4 py-2.5 text-sm font-semibold text-background transition hover:brightness-110">Claim 50 pts + 50 XP</button> : <Link to="/goals" className="inline-flex rounded-xl border border-chart-3/30 bg-chart-3/10 px-4 py-2.5 text-sm font-semibold text-chart-3 transition hover:border-chart-3/55 hover:bg-chart-3/15">View shared goals</Link>}</div>
           </article>
 
           <article className="rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6">
@@ -550,9 +574,9 @@ export default function RewardsPage() {
               </button>
             </div>
           </article>
-        </section>}
+        </section>
 
-        {activeTab === "rewards" && <section id="rewards-panel-rewards" aria-labelledby="rewards-tab-rewards" tabIndex={0} role="tabpanel">
+        <section>
           <div className="flex flex-wrap items-end justify-between gap-4 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Your collection</p>
@@ -575,7 +599,7 @@ export default function RewardsPage() {
               const justUnlocked = recentlyUnlockedRewardId === reward.id;
               const canAfford = progress.points >= reward.cost;
               return (
-                <article key={reward.id} className={`group/reward relative flex min-w-0 flex-col overflow-hidden rounded-[24px] border bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-6 ${isUnlocked ? "reward-card-owned" : "reward-card-locked"} ${justUnlocked ? "reward-unlocked-pop border-accent/70" : isEquipped ? "border-accent/55 shadow-accent/10" : "border-border/80 hover:border-border"}`}>
+                <article id={reward.id === "gold-black" ? "reward-gold-black" : undefined} key={reward.id} className={`group/reward relative scroll-mt-24 flex min-w-0 flex-col overflow-hidden rounded-[24px] border bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-6 ${isUnlocked ? "reward-card-owned" : "reward-card-locked"} ${justUnlocked ? "reward-unlocked-pop border-accent/70" : isEquipped ? "border-accent/55 shadow-accent/10" : "border-border/80 hover:border-border"}`}>
                   <div className="pointer-events-none absolute -right-16 -top-20 size-48 rounded-full opacity-0 blur-3xl transition-opacity duration-300 group-hover/reward:opacity-20" style={{ backgroundColor: reward.accent }} aria-hidden="true" />
                   <div className="relative flex items-center justify-between gap-3">
                     <span className="flex size-11 items-center justify-center rounded-2xl border bg-background transition-transform duration-200 group-hover/reward:scale-105" style={{ borderColor: `color-mix(in srgb, ${reward.accent} 32%, var(--color-border))`, color: reward.accent }}><RewardIcon kind={reward.type} /></span>
@@ -598,10 +622,28 @@ export default function RewardsPage() {
               );
             })}
           </div>
-        </section>}
+        </section>
         <footer className="border-t border-border/70 pt-4 text-xs leading-5 text-muted">
           Points and rewards are saved in this browser and stay separate from your financial account balance.
         </footer>
+        <section className="rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-7">
+          <div className="flex items-end justify-between gap-4">
+            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Community</p><h2 className="mt-1 text-xl font-semibold text-text">XP leaderboard</h2><p className="mt-1 text-sm text-muted">Add people to your circle and see their equipped CashFlow style.</p></div>
+            <span className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">Top {Math.min(leaderboard.length, 50)}</span>
+          </div>
+          {leaderboardLoading ? <p className="mt-5 text-sm text-muted">Loading the leaderboard…</p> : leaderboardError ? <p role="alert" className="mt-5 rounded-2xl border border-danger/30 bg-danger/5 p-5 text-sm text-danger">{leaderboardError}</p> : leaderboard.length === 0 ? <p className="mt-5 rounded-2xl border border-dashed border-border p-5 text-sm text-muted">No one has earned shared XP yet. Complete a transaction quest, savings goal, or monthly limit to appear here.</p> : <ol className="mt-5 divide-y divide-border/70">
+            {leaderboard.map((entry, index) => <li key={entry.user_id} className="social-search-result flex flex-wrap items-center gap-3 py-3.5 sm:gap-4">
+              <span className={`flex min-w-9 shrink-0 items-center justify-center rounded-full border px-2 text-xs font-bold tabular-nums ${entry.relationship === "self" ? "h-9 border-primary/35 bg-primary/10 text-primary" : index < 3 ? "size-9 border-accent/35 bg-accent/10 text-accent" : "size-9 border-border bg-background text-muted"}`}>{entry.relationship === "self" ? "You" : String(index + 1).padStart(2, "0")}</span>
+              <span className={`flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-background text-xs font-semibold text-accent ${entry.equipped_profile_frame_id === "orbit-frame" ? "orbit-frame-avatar" : "border-border"}`}>{entry.avatar_data ? <img src={entry.avatar_data} alt="" className="size-full object-cover" /> : entry.name.split(" ").map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase()}</span>
+              <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1"><span className="truncate text-sm font-semibold text-text">{entry.name}</span>{entry.equipped_title_id === "steady-builder" && <span className="inline-flex shrink-0 rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[10px] leading-4 font-semibold text-accent">Steady Builder</span>}</span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums text-accent">{entry.xp.toLocaleString("en-US")} <span className="text-xs font-normal text-muted">XP</span></span>
+              {entry.relationship === "self" ? <span className="shrink-0 rounded-xl border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-semibold text-primary">Your account</span> : entry.relationship === "incoming" ? <Link to="/friends" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs font-semibold text-primary transition hover:border-primary/55 hover:bg-primary/15">Review request <span aria-hidden="true">→</span></Link> : <button type="button" disabled={entry.relationship !== "none" || addingFriendId === entry.user_id || friendRequestsSent.includes(entry.user_id)} onClick={() => void addLeaderboardPlayer(entry.user_id)} className={`inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition disabled:cursor-default ${entry.relationship === "friends" ? "border-income/25 bg-income/10 text-income disabled:opacity-100" : entry.relationship === "outgoing" || friendRequestsSent.includes(entry.user_id) ? "border-border bg-background/70 text-muted disabled:opacity-100" : "border-accent/35 bg-accent/10 text-accent shadow-sm hover:-translate-y-0.5 hover:border-accent/60 hover:bg-accent/15 hover:shadow-md disabled:opacity-60"}`}>
+                {entry.relationship === "none" && !friendRequestsSent.includes(entry.user_id) && (addingFriendId === entry.user_id ? <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <FriendPlusIcon />)}
+                {entry.relationship === "friends" ? "Friends" : entry.relationship === "outgoing" || friendRequestsSent.includes(entry.user_id) ? "Request sent" : addingFriendId === entry.user_id ? "Sending request…" : "Add friend"}
+              </button>}
+            </li>)}
+          </ol>}
+        </section>
       </div>
     </PageLayout>
   );
@@ -640,6 +682,10 @@ function ProfileIcon() {
 
 function CheckIcon() {
   return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="size-3"><path d="m4 10 4 4 8-8"/></svg>;
+}
+
+function FriendPlusIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="size-4"><circle cx="7" cy="6.5" r="3"/><path d="M1.8 16a5.2 5.2 0 0 1 10.4 0M15.5 6.5v6m-3-3h6"/></svg>;
 }
 
 function LockIcon() {

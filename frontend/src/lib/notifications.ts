@@ -8,7 +8,7 @@ export type DailyReminderSettings = {
 
 export type AppNotification = {
   id: string;
-  kind: "daily-reminder" | "goal-completed" | "goal-deadline" | "budget-overrun";
+  kind: "daily-reminder" | "goal-completed" | "goal-deadline" | "budget-overrun" | "social";
   title: string;
   message: string;
   createdAt: string;
@@ -105,6 +105,10 @@ function addNotification(notification: AppNotification) {
   const next = [notification, ...notifications].slice(0, 30);
   saveNotifications(next);
   return next;
+}
+
+export function addSocialNotification(id: string, title: string, message: string) {
+  return addNotification({ id: `social:${id}`, kind: "social", title, message, createdAt: new Date().toISOString(), readAt: null });
 }
 
 export function addGoalCompletedNotification(goalId: number, title: string) {

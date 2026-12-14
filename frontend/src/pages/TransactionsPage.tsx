@@ -194,12 +194,18 @@ export default function TransactionsPage() {
 
   const today = new Date();
   const currentMonth = monthlyBudgets[0]?.month ?? `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
-  const checkedBudget = !editingTransaction && type === "expense" && transactionDate.startsWith(currentMonth)
-    ? monthlyBudgets.find((budget) => budget.category === getCategoryGroup(category))
-    : undefined;
-  const projectedSpend = checkedBudget ? Number(checkedBudget.spent_amount) + (Number(amount) || 0) : 0;
-  const budgetWouldBeExceeded = Boolean(checkedBudget && projectedSpend > Number(checkedBudget.monthly_limit));
-  const budgetExceededBy = checkedBudget ? Math.max(0, projectedSpend - Number(checkedBudget.monthly_limit)) : 0;
+  const checkedBudgetList = !editingTransaction && type === "expense" && transactionDate.startsWith(currentMonth)
+    ? monthlyBudgets.filter((budget) => budget.category === getCategoryGroup(category))
+    : [];
+  const budgetChecks = checkedBudgetList.map((budget) => {
+    const projected = Number(budget.spent_amount) + (Number(amount) || 0);
+    return { ...budget, projectedSpend: projected, overBy: Math.max(0, projected - Number(budget.monthly_limit)), exceeded: projected > Number(budget.monthly_limit) };
+  });
+  const exceededBudgetChecks = budgetChecks.filter((budget) => budget.exceeded);
+  const checkedBudget = [...exceededBudgetChecks].sort((a, b) => b.overBy - a.overBy)[0] ?? budgetChecks[0];
+  const projectedSpend = checkedBudget?.projectedSpend ?? 0;
+  const budgetWouldBeExceeded = exceededBudgetChecks.length > 0;
+  const budgetExceededBy = checkedBudget?.overBy ?? 0;
   const importableRows = (csvPreview?.rows ?? []).filter(
     (row): row is CsvPreviewRow & { transaction: CsvTransaction } => row.transaction !== null,
   );
@@ -493,10 +499,12 @@ export default function TransactionsPage() {
       }
 
       if (budgetWouldBeExceeded && checkedBudget) {
-        const overBy = formatAmount(budgetExceededBy);
-        addBudgetOverrunNotification(savedTransaction.id, checkedBudget.category, overBy);
+        exceededBudgetChecks.forEach((budget) => {
+          const label = budget.is_shared ? `${budget.category} · ${budget.group_name ?? "shared group"}` : budget.category;
+          addBudgetOverrunNotification(savedTransaction.id, label, formatAmount(budget.overBy));
+        });
         toast.warning("Expense recorded above your limit", {
-          description: `${checkedBudget.category} is now ${overBy} over its monthly limit.${dailyQuestEarned ? ` Daily quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} pts and XP.` : ""}`,
+          description: `${checkedBudget.is_shared ? `${checkedBudget.group_name} · ` : ""}${checkedBudget.category} is now ${formatAmount(budgetExceededBy)} over its monthly limit.${dailyQuestEarned ? ` Daily quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} pts and XP.` : ""}`,
         });
       }
 
@@ -788,25 +796,27 @@ export default function TransactionsPage() {
             )}
           </div>
 
-          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && checkedBudget && (
-            <div aria-live="polite" className={`sm:col-span-2 rounded-2xl border px-4 py-3.5 ${budgetWouldBeExceeded ? "border-danger/35 bg-danger/10" : "border-accent/25 bg-accent/8"}`}>
-              <div className="flex items-start gap-3">
-                <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl ${budgetWouldBeExceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}><LimitIcon /></span>
-                <div className="min-w-0">
-                  <p className={`text-sm font-semibold ${budgetWouldBeExceeded ? "text-danger" : "text-text"}`}>
-                    {budgetWouldBeExceeded ? `${checkedBudget.category} limit would be exceeded` : `Live ${checkedBudget.category} limit check`}
-                  </p>
-                  <p className="mt-1 text-xs leading-5 text-muted">
-                    {formatAmount(Number(checkedBudget.spent_amount))} spent + {formatAmount(Number(amount) || 0)} this expense = {formatAmount(projectedSpend)} of {formatAmount(Number(checkedBudget.monthly_limit))}.
-                    {budgetWouldBeExceeded ? ` This is ${formatAmount(budgetExceededBy)} over the limit.` : ` ${formatAmount(Math.max(0, Number(checkedBudget.monthly_limit) - projectedSpend))} will remain.`}
-                  </p>
+          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && budgetChecks.length > 0 && (
+            <div aria-live="polite" className="sm:col-span-2 space-y-2">
+              {budgetChecks.map((budget) => <div key={`${budget.is_shared ? `group-${budget.group_id}` : "personal"}-${budget.id}`} className={`rounded-2xl border px-4 py-3.5 ${budget.exceeded ? "border-danger/35 bg-danger/10" : "border-accent/25 bg-accent/8"}`}>
+                <div className="flex items-start gap-3">
+                  <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl ${budget.exceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}><LimitIcon /></span>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-sm font-semibold ${budget.exceeded ? "text-danger" : "text-text"}`}>
+                      {budget.exceeded ? "Limit would be exceeded" : "Live monthly limit check"}{budget.is_shared ? ` · ${budget.group_name}` : " · Personal"}
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-muted">
+                      {formatAmount(Number(budget.spent_amount))} spent + {formatAmount(Number(amount) || 0)} this expense = {formatAmount(budget.projectedSpend)} of {formatAmount(Number(budget.monthly_limit))}.
+                      {budget.exceeded ? ` This is ${formatAmount(budget.overBy)} over the limit.` : ` ${formatAmount(Math.max(0, Number(budget.monthly_limit) - budget.projectedSpend))} will remain.`}
+                    </p>
+                  </div>
+                  <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${budget.exceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}>{Math.round(budget.projectedSpend / Number(budget.monthly_limit) * 100)}%</span>
                 </div>
-                <span className={`ml-auto shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${budgetWouldBeExceeded ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}>{Math.round(projectedSpend / Number(checkedBudget.monthly_limit) * 100)}%</span>
-              </div>
+              </div>)}
             </div>
           )}
 
-          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && !checkedBudget && budgetCheckLoading && categoryGroup && (
+          {type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && budgetChecks.length === 0 && budgetCheckLoading && categoryGroup && (
             <p className="sm:col-span-2 rounded-xl border border-border bg-background/60 px-4 py-3 text-xs text-muted" aria-live="polite">Checking this category’s monthly limit…</p>
           )}
 
@@ -1331,7 +1341,7 @@ export default function TransactionsPage() {
             <span className="flex size-12 items-center justify-center rounded-2xl border border-danger/25 bg-danger/10 text-danger"><LimitIcon /></span>
             <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-danger">Monthly limit warning</p>
             <h2 id="budget-confirm-title" className="mt-2 text-xl font-bold text-text">This exceeds your limit. Continue?</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">This expense would bring {checkedBudget.category} spending to <strong className="text-text">{formatAmount(projectedSpend)}</strong>, which is <strong className="text-danger">{formatAmount(budgetExceededBy)} over</strong> your {formatAmount(Number(checkedBudget.monthly_limit))} monthly limit.</p>
+            <p className="mt-2 text-sm leading-6 text-muted">This expense would bring {checkedBudget.category} spending{checkedBudget.is_shared ? ` in ${checkedBudget.group_name ?? "your shared group"}` : ""} to <strong className="text-text">{formatAmount(projectedSpend)}</strong>, which is <strong className="text-danger">{formatAmount(budgetExceededBy)} over</strong> {checkedBudget.is_shared ? "the group’s" : "your"} {formatAmount(Number(checkedBudget.monthly_limit))} monthly limit.</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" disabled={saving} onClick={() => setShowBudgetConfirm(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-60">Review expense</button>
               <button type="button" disabled={saving} onClick={() => { void saveTransaction(undefined, true); }} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60">{saving ? "Saving…" : "Continue and add"}</button>

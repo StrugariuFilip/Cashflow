@@ -242,13 +242,21 @@ export default function ProfilePage() {
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 items-center gap-5">
               <div className={`relative size-[88px] shrink-0 rounded-full p-1 sm:size-[104px] ${hasOrbitFrame ? "profile-orbit-frame-active" : ""}`}>
-                {hasOrbitFrame && <span className="profile-orbit-frame-track pointer-events-none absolute -inset-1 rounded-full" aria-hidden="true" />}
+                {hasOrbitFrame && (
+                  <>
+                    <span className="profile-orbit-frame-track pointer-events-none absolute -inset-1 rounded-full" aria-hidden="true" />
+                    <span className="profile-orbit-particle profile-orbit-particle-one pointer-events-none absolute" aria-hidden="true" />
+                    <span className="profile-orbit-particle profile-orbit-particle-two pointer-events-none absolute" aria-hidden="true" />
+                    <span className="profile-orbit-particle profile-orbit-particle-three pointer-events-none absolute" aria-hidden="true" />
+                  </>
+                )}
                 <div className={`profile-avatar relative size-full overflow-hidden rounded-full border-2 bg-background text-xl font-bold text-accent transition-all duration-300 ${hasOrbitFrame ? "border-background" : "border-border"}`}>
                   {visiblePhoto ? (
                     <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} width={96} height={96} className="size-full object-cover" />
                   ) : (
                     <span className="flex size-full items-center justify-center">{initials}</span>
                   )}
+                  {hasOrbitFrame && <span className="profile-orbit-photo-shine pointer-events-none absolute inset-y-[-40%] left-[-48%] z-[2] w-[42%]" aria-hidden="true" />}
                 </div>
                 {hasOrbitFrame && <span className="pointer-events-none absolute inset-0 rounded-full border border-chart-3/75 shadow-[0_0_20px_color-mix(in_srgb,var(--color-chart-3)_45%,transparent)]" aria-hidden="true" />}
               </div>

@@ -2,8 +2,6 @@ import { getToken } from "./auth";
 import { API_URL } from "./api";
 
 export const REWARDS_UPDATED_EVENT = "cashflow:rewards-updated";
-export const COPPER_LEDGER_THEME_ID = "copper-ledger";
-export const COPPER_LEDGER_ACCENT = "#c98a55";
 export const GOLD_BLACK_THEME_ID = "gold-black";
 export const GOLD_BLACK_ACCENT = "#E4798F";
 export const ORBIT_FRAME_ID = "orbit-frame";
@@ -14,6 +12,7 @@ export const COMPLETED_GOAL_POINTS = 100;
 
 const STORAGE_PREFIX = "cashflow_rewards_preview_v1";
 const LEGACY_STORAGE_KEY = STORAGE_PREFIX;
+let lastCosmeticSyncKey = "";
 
 type StoredRewards = {
   points?: number;
@@ -69,6 +68,7 @@ function writeStoredRewards(progress: StoredRewards) {
   try {
     localStorage.setItem(getRewardStorageKey(), JSON.stringify(progress));
     applyEquippedRewardTheme();
+    syncRewardCosmetics();
     window.dispatchEvent(new Event(REWARDS_UPDATED_EVENT));
   } catch {
     // Keep the feature usable in memory if browser storage is unavailable.
@@ -132,29 +132,49 @@ export function getEquippedProfileFrame() {
 
 export function getRewardCosmetics() {
   const progress = readStoredRewards();
-  const legacyThemeEquipped = progress.equippedRewardId === COPPER_LEDGER_THEME_ID;
   return {
-    unlockedRewardIds: Array.isArray(progress.unlockedRewards) ? progress.unlockedRewards : [],
+    unlockedRewardIds: Array.isArray(progress.unlockedRewards) ? progress.unlockedRewards.filter((rewardId) => rewardId !== "copper-ledger") : [],
     equippedTitleId: "equippedTitleId" in progress
       ? typeof progress.equippedTitleId === "string" ? progress.equippedTitleId : null
       : progress.equippedRewardId === "steady-builder" ? "steady-builder" : null,
     equippedProfileFrameId: "equippedProfileFrameId" in progress
       ? typeof progress.equippedProfileFrameId === "string" ? progress.equippedProfileFrameId : null
       : progress.equippedRewardId === ORBIT_FRAME_ID ? ORBIT_FRAME_ID : null,
-    equippedThemeId: typeof progress.equippedThemeId === "string"
+    equippedThemeId: typeof progress.equippedThemeId === "string" && progress.equippedThemeId !== "copper-ledger"
       ? progress.equippedThemeId
-      : legacyThemeEquipped ? COPPER_LEDGER_THEME_ID : null,
+      : null,
   };
 }
 
+export function syncRewardCosmetics() {
+  const token = getToken();
+  if (!token) return;
+  const cosmetics = getRewardCosmetics();
+  const body = {
+    equipped_title_id: cosmetics.equippedTitleId,
+    equipped_profile_frame_id: cosmetics.equippedProfileFrameId,
+  };
+  const syncKey = `${accountStorageKey()}:${JSON.stringify(body)}`;
+  if (syncKey === lastCosmeticSyncKey) return;
+  lastCosmeticSyncKey = syncKey;
+  void fetch(`${API_URL}/api/v1/users/me/cosmetics`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  }).then((response) => {
+    if (!response.ok && lastCosmeticSyncKey === syncKey) lastCosmeticSyncKey = "";
+  }).catch(() => {
+    if (lastCosmeticSyncKey === syncKey) lastCosmeticSyncKey = "";
+  });
+}
+
 export function setRewardThemeEnabled(themeId: string, enabled: boolean) {
-  if (themeId !== COPPER_LEDGER_THEME_ID && themeId !== GOLD_BLACK_THEME_ID) return false;
+  if (themeId !== GOLD_BLACK_THEME_ID) return false;
   const progress = readStoredRewards();
   const unlocked = Array.isArray(progress.unlockedRewards) ? progress.unlockedRewards : [];
   if (!unlocked.includes(themeId)) return false;
   writeStoredRewards({
     ...progress,
-    equippedRewardId: progress.equippedRewardId === COPPER_LEDGER_THEME_ID ? null : progress.equippedRewardId,
     equippedThemeId: enabled ? themeId : null,
   });
   return true;
@@ -188,9 +208,7 @@ export function applyEquippedRewardTheme() {
 
   const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   if (!equippedThemeId || !unlockedRewardIds.includes(equippedThemeId)) return;
-  if (equippedThemeId === COPPER_LEDGER_THEME_ID) {
-    rootStyle.setProperty("--color-accent", COPPER_LEDGER_ACCENT);
-  } else if (equippedThemeId === GOLD_BLACK_THEME_ID) {
+  if (equippedThemeId === GOLD_BLACK_THEME_ID) {
     document.documentElement.dataset.rewardTheme = GOLD_BLACK_THEME_ID;
   } else {
     delete document.documentElement.dataset.rewardTheme;

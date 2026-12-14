@@ -694,17 +694,68 @@ a {
 }
 
 .profile-orbit-frame-active {
+  isolation: isolate;
   background: conic-gradient(from 25deg, var(--color-accent), var(--color-chart-3), var(--color-primary), var(--color-accent));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 13%, transparent), 0 0 28px color-mix(in srgb, var(--color-chart-3) 34%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 18%, transparent), 0 0 24px color-mix(in srgb, var(--color-chart-3) 38%, transparent), 0 0 44px color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+
+.profile-orbit-frame-active::before {
+  position: absolute;
+  z-index: 3;
+  inset: -4px;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, transparent 0deg 282deg, color-mix(in srgb, var(--color-text) 88%, var(--color-accent)) 300deg, color-mix(in srgb, var(--color-accent) 82%, transparent) 312deg, transparent 326deg 360deg);
+  content: "";
+  pointer-events: none;
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  animation: profile-frame-sheen 5.2s linear infinite;
 }
 
 .profile-orbit-frame-track {
-  border: 1px dashed color-mix(in srgb, var(--color-chart-3) 75%, var(--color-text));
-  animation: profile-orbit-spin 12s linear infinite;
+  border: 1px dashed color-mix(in srgb, var(--color-chart-3) 72%, var(--color-text));
+  animation: profile-orbit-spin 18s linear infinite;
+}
+
+.profile-orbit-particle {
+  z-index: 4;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  box-shadow: 0 0 10px 2px color-mix(in srgb, currentColor 50%, transparent);
+  color: var(--color-accent);
+  animation: profile-particle-twinkle 2.8s ease-in-out infinite;
+}
+
+.profile-orbit-particle-one { top: 2px; right: 9px; }
+.profile-orbit-particle-two { bottom: 11px; left: 0; color: var(--color-chart-3); background: var(--color-chart-3); animation-delay: -1s; }
+.profile-orbit-particle-three { top: 10px; left: 1px; color: var(--color-primary); background: var(--color-primary); animation-delay: -1.9s; }
+
+.profile-orbit-photo-shine {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-text) 36%, transparent), transparent);
+  filter: blur(1px);
+  transform: translateX(-160%) skewX(-20deg);
+  animation: profile-photo-shine 5.2s ease-in-out infinite;
+}
+
+@keyframes profile-frame-sheen {
+  to { transform: rotate(360deg); }
 }
 
 @keyframes profile-orbit-spin {
   to { transform: rotate(360deg); }
+}
+
+@keyframes profile-particle-twinkle {
+  0%, 100% { opacity: .48; transform: scale(.78); }
+  50% { opacity: 1; transform: scale(1.25); }
+}
+
+@keyframes profile-photo-shine {
+  0%, 62% { opacity: 0; transform: translateX(-160%) skewX(-20deg); }
+  72% { opacity: .85; }
+  92%, 100% { opacity: 0; transform: translateX(430%) skewX(-20deg); }
 }
 
 .profile-identity-card:hover .profile-avatar {
@@ -1221,6 +1272,43 @@ a {
   border-color: color-mix(in srgb, var(--color-income) 35%, transparent);
   background-color: color-mix(in srgb, var(--color-income) 12%, transparent);
   color: var(--color-income);
+}
+
+.social-community button:not(:disabled) {
+  cursor: pointer;
+  transition: transform 170ms ease, border-color 170ms ease, background-color 170ms ease, color 170ms ease, box-shadow 170ms ease;
+}
+
+.social-community button:not(:disabled):hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.social-community button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+.social-search-result {
+  border-radius: 0.9rem;
+  transition: background-color 160ms ease, transform 180ms ease;
+}
+
+.social-search-result:hover {
+  background-color: color-mix(in srgb, var(--color-accent) 5%, transparent);
+  transform: translateX(2px);
+}
+
+.orbit-frame-avatar {
+  border-color: color-mix(in srgb, var(--color-accent) 74%, var(--color-primary));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 20%, transparent), 0 0 18px color-mix(in srgb, var(--color-primary) 24%, transparent);
+  animation: orbit-avatar-glow 3.8s ease-in-out infinite;
+}
+
+@keyframes orbit-avatar-glow {
+  0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 16%, transparent), 0 0 13px color-mix(in srgb, var(--color-primary) 16%, transparent); }
+  50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent), 0 0 22px color-mix(in srgb, var(--color-primary) 32%, transparent); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-frame-avatar { animation: none; }
 }
 
 /* Category colors stay separate from the income and expense colors. */

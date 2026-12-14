@@ -6,10 +6,12 @@ import { clearToken } from "../lib/auth";
 import { getToken } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { applyMode, getSavedMode, type ColorMode } from "../lib/preferences";
+import { getEquippedProfileFrame, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import CashFlowPet from "./CashFlowPet";
 import CashFlowMark from "./CashFlowMark";
 import {
   addDailyReminder,
+  addSocialNotification,
   addGoalDeadlineReminder,
   clearNotifications,
   dismissNotification,
@@ -34,15 +36,67 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState(searchParams.get("search") ?? "");
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>(getNotifications);
+  const [processingGroupInviteId, setProcessingGroupInviteId] = useState<number | null>(null);
   const [notificationsEnabled, setNotificationsEnabledState] = useState(getNotificationsEnabled);
+  const [processingFriendRequestId, setProcessingFriendRequestId] = useState<number | null>(null);
   const [mode, setMode] = useState<ColorMode>(getSavedMode);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [avatarData, setAvatarData] = useState("");
+  const [avatarFrame, setAvatarFrame] = useState(() => getEquippedProfileFrame());
   const [petEnabled, setPetEnabled] = useState(() => getDailyReminderSettings().petEnabled);
 
   useEffect(() => setSearch(searchParams.get("search") ?? ""), [searchParams]);
   useEffect(() => setMobileMenuOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    let active = true;
+    let lastSocialSnapshot: string | null = null;
+    const checkSocialUpdates = async () => {
+      try {
+        const headers = { Authorization: `Bearer ${getToken()}` };
+        const [requestResponse, inviteResponse, sentInviteResponse] = await Promise.all([
+          fetch(`${API_URL}/api/v1/social/requests`, { headers }),
+          fetch(`${API_URL}/api/v1/social/group-invites`, { headers }),
+          fetch(`${API_URL}/api/v1/social/group-invites/sent`, { headers }),
+        ]);
+        if (!requestResponse.ok || !inviteResponse.ok || !sentInviteResponse.ok) return;
+        const requests = await requestResponse.json() as { id: number; name: string }[];
+        const invites = await inviteResponse.json() as { id: number; group_name: string; group_type: "savings" | "spending"; inviter_name: string }[];
+        const sentInvites = await sentInviteResponse.json() as { id: number; group_name: string; invitee_name: string; status: "pending" | "accepted" | "declined"; created_at: string }[];
+        if (!active) return;
+        for (const request of requests) addSocialNotification(`friend-request:${request.id}`, "New friend request", `${request.name} sent you a friend request.`);
+        for (const invite of invites) addSocialNotification(`group-invite:${invite.id}`, "Group invitation", `${invite.inviter_name} invited you to “${invite.group_name}”, a shared ${invite.group_type === "savings" ? "savings goal" : "spending limit"}.`);
+        for (const invite of sentInvites) {
+          if (invite.status === "declined") addSocialNotification(`group-invite-declined:${invite.id}:${invite.created_at}`, "Group invitation declined", `${invite.invitee_name} declined your invitation to “${invite.group_name}”.`);
+        }
+        const socialSnapshot = JSON.stringify({
+          requests: requests.map((request) => request.id).sort(),
+          receivedInvites: invites.map((invite) => invite.id).sort(),
+          sentInvites: sentInvites.map((invite) => [invite.id, invite.status]).sort((a, b) => Number(a[0]) - Number(b[0])),
+        });
+        if (lastSocialSnapshot !== null && lastSocialSnapshot !== socialSnapshot) {
+          window.dispatchEvent(new Event("cashflow:social-updated"));
+        }
+        lastSocialSnapshot = socialSnapshot;
+        const pendingIds = new Set([
+          ...requests.map((request) => `social:friend-request:${request.id}`),
+          ...invites.map((invite) => `social:group-invite:${invite.id}`),
+        ]);
+        for (const notification of getNotifications()) {
+          if (notification.kind === "social" && /^(social:friend-request:|social:group-invite:)/.test(notification.id) && !pendingIds.has(notification.id)) {
+            dismissNotification(notification.id);
+          }
+        }
+      } catch {
+        // Retry on the next poll.
+      }
+    };
+    void checkSocialUpdates();
+    const interval = window.setInterval(() => void checkSocialUpdates(), 30_000);
+    window.addEventListener("focus", checkSocialUpdates);
+    return () => { active = false; window.clearInterval(interval); window.removeEventListener("focus", checkSocialUpdates); };
+  }, []);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -157,15 +211,18 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       const name = (event as CustomEvent<string>).detail;
       if (typeof name === "string") setDisplayName(name);
     };
+    const onRewardsUpdated = () => setAvatarFrame(getEquippedProfileFrame());
     window.addEventListener("cashflow:avatar-updated", onAvatarUpdated);
     window.addEventListener("cashflow:profile-updated", onProfileUpdated);
+    window.addEventListener(REWARDS_UPDATED_EVENT, onRewardsUpdated);
     fetch(`${API_URL}/api/v1/users/me`, {
       headers: { Authorization: `Bearer ${getToken()}` },
     })
-      .then((response) => response.ok ? response.json() as Promise<{ email?: string; first_name?: string; last_name?: string; avatar_data?: string | null }> : null)
+      .then((response) => response.ok ? response.json() as Promise<{ email?: string; first_name?: string; last_name?: string; avatar_data?: string | null; equipped_profile_frame_id?: string | null }> : null)
       .then((profile) => {
         if (!active || !profile?.email) return;
         setAvatarData(profile.avatar_data ?? "");
+        if (profile.equipped_profile_frame_id !== undefined) setAvatarFrame(profile.equipped_profile_frame_id);
         const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
         const username = profile.email.split("@")[0].split(/[._-]+/).filter(Boolean);
         setDisplayName(fullName || username.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" "));
@@ -175,6 +232,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       active = false;
       window.removeEventListener("cashflow:avatar-updated", onAvatarUpdated);
       window.removeEventListener("cashflow:profile-updated", onProfileUpdated);
+      window.removeEventListener(REWARDS_UPDATED_EVENT, onRewardsUpdated);
     };
   }, []);
 
@@ -207,12 +265,62 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     setNotificationsEnabledState(nextEnabled);
   }
 
+  async function respondToFriendRequestNotification(notification: AppNotification, accept: boolean) {
+    const match = /^social:friend-request:(\d+)$/.exec(notification.id);
+    if (!match) return;
+    const requestId = Number(match[1]);
+    setProcessingFriendRequestId(requestId);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/social/requests/${requestId}${accept ? "/accept" : ""}`, {
+        method: accept ? "POST" : "DELETE",
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({})) as { detail?: unknown };
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not update this friend request.");
+      }
+      setNotifications(dismissNotification(notification.id));
+      toast.success(accept ? "Friend request accepted." : "Friend request declined.");
+      window.dispatchEvent(new Event("cashflow:social-updated"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update this friend request.");
+    } finally {
+      setProcessingFriendRequestId(null);
+    }
+  }
+
+  async function respondToGroupInviteNotification(notification: AppNotification, accept: boolean) {
+    const match = /^social:group-invite:(\d+)$/.exec(notification.id);
+    if (!match) return;
+    const inviteId = Number(match[1]);
+    setProcessingGroupInviteId(inviteId);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/social/group-invites/${inviteId}${accept ? "/accept" : ""}`, {
+        method: accept ? "POST" : "DELETE",
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({})) as { detail?: unknown };
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not update this group invitation.");
+      }
+      setNotifications(dismissNotification(notification.id));
+      toast.success(accept ? "You joined the shared group." : "Group invitation declined.");
+      window.dispatchEvent(new Event("cashflow:social-updated"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not update this group invitation.");
+    } finally {
+      setProcessingGroupInviteId(null);
+    }
+  }
+
   const subtitle = location.pathname === "/dashboard"
     ? "Here is your financial overview."
     : location.pathname === "/transactions"
       ? "Review and manage your activity."
       : location.pathname === "/rewards"
         ? "A preview of habit rewards."
+      : location.pathname === "/friends"
+        ? "Connect with friends and plan together."
       : location.pathname === "/profile"
         ? "Your CashFlow account details."
         : "Personalize your CashFlow experience.";
@@ -247,6 +355,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
               <SidebarLink to="/transactions" kind="transactions" label="Transactions" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/goals" kind="goals" label="Goals & Budgets" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/rewards" kind="rewards" label="Progress & Rewards" onNavigate={() => setMobileMenuOpen(false)} />
+              <SidebarLink to="/friends" kind="friends" label="Friends & Groups" onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
             <p className="mb-1 mt-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-8">General</p>
             <nav aria-label="Account navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
@@ -303,15 +412,32 @@ export default function PageLayout({ children }: { children: ReactNode }) {
                       <div className="px-5 py-8 text-center"><span className="mx-auto flex size-11 items-center justify-center rounded-2xl bg-accent/10 text-accent"><NavIcon kind="bell" /></span><p className="mt-3 text-sm font-semibold text-text">{notificationsEnabled ? "All caught up" : "Notifications are paused"}</p><p className="mt-1 text-xs leading-5 text-muted">{notificationsEnabled ? "Daily reminders can be enabled in Settings." : "Turn notifications back on whenever you want."}</p>{notificationsEnabled && <Link to="/settings" onClick={() => setNotificationsOpen(false)} className="mt-3 inline-flex text-xs font-semibold text-accent hover:text-primary">Set a reminder <span aria-hidden="true" className="ml-1">→</span></Link>}</div>
                     ) : (
                       <ul className="notification-list themed-scrollbar max-h-[min(22rem,60vh)] divide-y divide-border/60 overflow-y-auto">
-                        {notifications.map((notification) => <li key={notification.id} className={`notification-item flex gap-3 p-4 ${notification.readAt ? "is-read" : "is-unread"}`}>
-                          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><NavIcon kind="spark" /></span>
-                          <button type="button" onClick={() => setNotifications(markNotificationRead(notification.id))} className="min-w-0 flex-1 cursor-pointer text-left" aria-label={`Mark ${notification.title} as read`}>
-                            <span className="flex items-center gap-2 text-xs font-bold text-text">{notification.title}{!notification.readAt && <span className="size-1.5 rounded-full bg-accent" aria-label="Unread" />}</span>
-                            <span className="mt-1 block text-xs leading-5 text-muted">{notification.message}</span>
-                            <time className="mt-2 block text-[10px] text-muted/75" dateTime={notification.createdAt}>{new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(notification.createdAt))}</time>
-                          </button>
-                          <button type="button" onClick={() => setNotifications(dismissNotification(notification.id))} aria-label={`Dismiss ${notification.title}`} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-background hover:text-text">×</button>
-                        </li>)}
+                        {notifications.map((notification) => {
+                          const requestMatch = notification.kind === "social" ? /^social:friend-request:(\d+)$/.exec(notification.id) : null;
+                          const requestId = requestMatch ? Number(requestMatch[1]) : null;
+                          const inviteMatch = notification.kind === "social" ? /^social:group-invite:(\d+)$/.exec(notification.id) : null;
+                          const groupInviteId = inviteMatch ? Number(inviteMatch[1]) : null;
+                          const processing = requestId !== null && processingFriendRequestId === requestId;
+                          return <li key={notification.id} className={`notification-item flex gap-3 p-4 ${notification.readAt ? "is-read" : "is-unread"}`}>
+                            <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><NavIcon kind="spark" /></span>
+                            <div className="min-w-0 flex-1">
+                              <button type="button" onClick={() => setNotifications(markNotificationRead(notification.id))} className="block w-full cursor-pointer text-left" aria-label={`Mark ${notification.title} as read`}>
+                                <span className="flex items-center gap-2 text-xs font-bold text-text">{notification.title}{!notification.readAt && <span className="size-1.5 rounded-full bg-accent" aria-label="Unread" />}</span>
+                                <span className="mt-1 block text-xs leading-5 text-muted">{notification.message}</span>
+                                <time className="mt-2 block text-[10px] text-muted/75" dateTime={notification.createdAt}>{new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(new Date(notification.createdAt))}</time>
+                              </button>
+                              {requestId !== null && <div className="mt-2 flex gap-2">
+                                <button type="button" disabled={processing || processingFriendRequestId !== null} onClick={() => void respondToFriendRequestNotification(notification, true)} aria-label="Accept friend request" title="Accept request" className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-income/25 bg-income/10 text-income transition hover:border-income/50 hover:bg-income/20 disabled:cursor-not-allowed disabled:opacity-50"><NavIcon kind="check" /></button>
+                                <button type="button" disabled={processing || processingFriendRequestId !== null} onClick={() => void respondToFriendRequestNotification(notification, false)} aria-label="Decline friend request" title="Decline request" className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-danger/25 bg-danger/10 text-danger transition hover:border-danger/50 hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-50"><NavIcon kind="close" /></button>
+                              </div>}
+                              {groupInviteId !== null && <div className="mt-2 flex gap-2">
+                                <button type="button" disabled={processingGroupInviteId !== null} onClick={() => void respondToGroupInviteNotification(notification, true)} aria-label="Accept group invitation" title="Join group" className="cursor-pointer rounded-lg border border-income/25 bg-income/10 px-2.5 py-1.5 text-[11px] font-semibold text-income transition hover:border-income/50 hover:bg-income/20 disabled:cursor-not-allowed disabled:opacity-50">Join</button>
+                                <button type="button" disabled={processingGroupInviteId !== null} onClick={() => void respondToGroupInviteNotification(notification, false)} aria-label="Decline group invitation" title="Decline invitation" className="cursor-pointer rounded-lg border border-danger/25 bg-danger/10 px-2.5 py-1.5 text-[11px] font-semibold text-danger transition hover:border-danger/50 hover:bg-danger/20 disabled:cursor-not-allowed disabled:opacity-50">Decline</button>
+                              </div>}
+                            </div>
+                            <button type="button" onClick={() => setNotifications(dismissNotification(notification.id))} aria-label={`Dismiss ${notification.title}`} className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-background hover:text-text">×</button>
+                          </li>;
+                        })}
                       </ul>
                     )}
                     {notifications.length > 0 && <div className="flex items-center justify-between border-t border-border/70 px-4 py-3"><Link to="/settings" onClick={() => setNotificationsOpen(false)} className="text-xs font-semibold text-accent hover:text-primary">Reminder settings</Link><button type="button" onClick={() => setNotifications(clearNotifications())} className="cursor-pointer text-xs text-muted transition hover:text-danger">Clear all</button></div>}
@@ -322,7 +448,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "light" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="sun" /></span>
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "dark" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="moon" /></span>
               </button>
-              <Link to="/profile" aria-label="Open profile" title="Open profile" className="group flex size-10 items-center justify-center overflow-hidden rounded-xl border border-border bg-gradient-to-br from-accent/30 to-primary/30 text-text transition hover:ring-2 hover:ring-accent/40">
+              <Link to="/profile" aria-label="Open profile" title="Open profile" className={`group flex size-10 items-center justify-center overflow-hidden rounded-full border bg-gradient-to-br from-accent/30 to-primary/30 text-text transition hover:ring-2 hover:ring-accent/40 ${avatarFrame === "orbit-frame" ? "orbit-frame-avatar" : "border-border"}`}>
                 {avatarData ? <img src={avatarData} alt="" width={40} height={40} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-background/50"><NavIcon kind="profile" /></span>}
               </Link>
             </div>
@@ -343,16 +469,17 @@ export default function PageLayout({ children }: { children: ReactNode }) {
   );
 }
 
-function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "rewards" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
+function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "rewards" | "friends" | "profile" | "settings"; label: string; onNavigate?: () => void }) {
   return <NavLink to={to} onClick={onNavigate} className={({ isActive }) => `sidebar-link group/sidebar relative flex w-full shrink-0 items-center gap-3 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm ${isActive ? "sidebar-link-active border-accent/20 bg-accent/10 font-semibold text-accent" : "border-transparent text-muted hover:border-border/70 hover:bg-background/65 hover:text-text"}`}><NavIcon kind={kind} /><span>{label}</span><span className="sidebar-link-indicator" aria-hidden="true" /></NavLink>;
 }
 
-function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "rewards" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" }) {
+function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "rewards" | "friends" | "profile" | "settings" | "logout" | "search" | "bell" | "sun" | "moon" | "spark" | "check" | "close" }) {
   const paths = {
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
     transactions: <><path d="M5 7h14M5 12h14M5 17h9"/><circle cx="3" cy="7" r=".5"/><circle cx="3" cy="12" r=".5"/><circle cx="3" cy="17" r=".5"/></>,
     goals: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/><path d="M17.5 4.8 19 3.5"/></>,
     rewards: <><path d="M12 3.5 14.4 8l5 .7-3.6 3.5.9 5-4.7-2.4-4.7 2.4.9-5-3.6-3.5 5-.7L12 3.5Z"/><path d="m9 18.3-1 2.2h8l-1-2.2"/></>,
+    friends: <><circle cx="9" cy="8" r="3.5"/><path d="M2.8 20a6.2 6.2 0 0 1 12.4 0M16 5.2a3.5 3.5 0 0 1 0 6.7m1.3 2.2a6.1 6.1 0 0 1 4 5.9"/></>,
     profile: <><circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0 1 14 0"/></>,
     settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.2 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.2a7 7 0 0 1-.1 1.8Z" transform="translate(-1 -1) scale(1.08)"/></>,
     logout: <><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></>,
@@ -361,6 +488,8 @@ function NavIcon({ kind }: { kind: "dashboard" | "transactions" | "goals" | "rew
     sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
     moon: <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/>,
     spark: <><path d="m12 3 1.5 6 5.5 3-5.5 2.5L12 21l-2-6.5L4 12l6-3 2-6Z"/><path d="m19 3 .6 2.4L22 6l-2.4.6L19 9l-.6-2.4L16 6l2.4-.6L19 3Z"/></>,
+    check: <path d="m5 12 4 4L19 6"/>,
+    close: <path d="m6 6 12 12M18 6 6 18"/>,
   };
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="size-[18px] shrink-0">{paths[kind]}</svg>;
 }

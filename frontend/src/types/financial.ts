@@ -24,4 +24,9 @@ export type CategoryBudget = {
   remaining_amount: string;
   progress_percentage: number;
   month: string;
+  is_shared?: boolean;
+  group_id?: number | null;
+  group_name?: string | null;
+  created_by?: string | null;
+  member_names?: string[];
 };

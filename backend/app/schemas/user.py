@@ -28,6 +28,8 @@ class UserResponse(BaseModel):
     last_name: str
     email: EmailStr
     avatar_data: str | None = None
+    equipped_title_id: str | None = None
+    equipped_profile_frame_id: str | None = None
 
 
 class UserProfileUpdate(BaseModel):
