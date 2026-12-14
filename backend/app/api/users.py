@@ -2,8 +2,8 @@ import base64
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
-from pydantic import BaseModel, Field
-from sqlalchemy import func
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,7 @@ from app.core.dependencies import get_current_user, get_db
 from app.models.user import User
 from app.models.category_budget import CategoryBudget
 from app.models.reward_claim import RewardClaim
+from app.models.social import Friendship, SocialGroup, SocialGroupActivity
 from app.models.savings_goal import SavingsGoal
 from app.models.transaction import Transaction
 from app.schemas.user import UserProfileUpdate, UserResponse
@@ -19,8 +20,20 @@ router = APIRouter(prefix="/users", tags=["users"])
 
 
 class LeaderboardEntry(BaseModel):
+    user_id: int
     name: str
     xp: int
+    avatar_data: str | None
+    equipped_title_id: str | None
+    equipped_profile_frame_id: str | None
+    relationship: str = "none"
+
+
+class EquippedCosmeticsUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    equipped_title_id: str | None = Field(default=None, pattern="^(steady-builder)?$")
+    equipped_profile_frame_id: str | None = Field(default=None, pattern="^(orbit-frame)?$")
 
 
 class RewardClaimRequest(BaseModel):
@@ -32,19 +45,51 @@ class RewardClaimResponse(BaseModel):
     total_xp: int
 
 
+class RewardQuestStatusResponse(BaseModel):
+    has_accepted_friend: bool
+    has_group_task: bool
+
+
 @router.get("/leaderboard", response_model=list[LeaderboardEntry])
 def get_leaderboard(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     xp_total = func.coalesce(func.sum(RewardClaim.xp), 0)
     rows = (
-        db.query(User.first_name, User.last_name, xp_total.label("xp"))
+        db.query(User.id, User.first_name, User.last_name, User.avatar_data, User.equipped_title_id, User.equipped_profile_frame_id, xp_total.label("xp"))
         .outerjoin(RewardClaim, RewardClaim.user_id == User.id)
-        .group_by(User.id, User.first_name, User.last_name)
+        .group_by(User.id, User.first_name, User.last_name, User.avatar_data, User.equipped_title_id, User.equipped_profile_frame_id)
+        .filter(User.id != current_user.id)
         .having(xp_total > 0)
         .order_by(xp_total.desc(), User.id.asc())
-        .limit(50)
+        .limit(49)
         .all()
     )
-    return [LeaderboardEntry(name=f"{first_name} {last_name}".strip(), xp=int(xp)) for first_name, last_name, xp in rows]
+    rows = list(rows)
+    current_xp = db.query(func.coalesce(func.sum(RewardClaim.xp), 0)).filter(RewardClaim.user_id == current_user.id).scalar() or 0
+    rows.append((current_user.id, current_user.first_name, current_user.last_name, current_user.avatar_data, current_user.equipped_title_id, current_user.equipped_profile_frame_id, current_xp))
+    rows.sort(key=lambda row: (-int(row[6]), row[0]))
+    user_ids = [row[0] for row in rows]
+    relationships = db.query(Friendship).filter(
+        ((Friendship.requester_user_id == current_user.id) & (Friendship.addressee_user_id.in_(user_ids)))
+        | ((Friendship.addressee_user_id == current_user.id) & (Friendship.requester_user_id.in_(user_ids)))
+    ).all() if user_ids else []
+    relationship_by_user = {}
+    for friendship in relationships:
+        other_id = friendship.addressee_user_id if friendship.requester_user_id == current_user.id else friendship.requester_user_id
+        relationship_by_user[other_id] = "friends" if friendship.status == "accepted" else "outgoing" if friendship.requester_user_id == current_user.id else "incoming"
+    return [LeaderboardEntry(user_id=user_id, name=f"{first_name} {last_name}".strip(), xp=int(xp), avatar_data=avatar, equipped_title_id=title_id, equipped_profile_frame_id=frame_id, relationship="self" if user_id == current_user.id else relationship_by_user.get(user_id, "none")) for user_id, first_name, last_name, avatar, title_id, frame_id, xp in rows]
+
+
+@router.patch("/me/cosmetics", response_model=UserResponse)
+def update_equipped_cosmetics(payload: EquippedCosmeticsUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    current_user.equipped_title_id = payload.equipped_title_id
+    current_user.equipped_profile_frame_id = payload.equipped_profile_frame_id
+    try:
+        db.commit()
+        db.refresh(current_user)
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not update your equipped profile rewards.") from exc
+    return current_user
 
 
 @router.post("/me/reward-claims", response_model=RewardClaimResponse)
@@ -83,6 +128,25 @@ def claim_reward(
         if not db.query(CategoryBudget.id).filter_by(user_id=current_user.id).first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Set a monthly limit before claiming this reward.")
         xp = 50
+    elif action_id == "first-friend-accepted":
+        friendship = db.query(Friendship.id).filter(
+            Friendship.status == "accepted",
+            or_(Friendship.requester_user_id == current_user.id, Friendship.addressee_user_id == current_user.id),
+        ).first()
+        if friendship is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Accept a friend request before claiming this reward.")
+        xp = 40
+    elif action_id == "first-group-task":
+        contribution = db.query(SocialGroupActivity.id).join(
+            SocialGroup, SocialGroup.id == SocialGroupActivity.group_id,
+        ).filter(
+            SocialGroupActivity.user_id == current_user.id,
+            SocialGroupActivity.activity_type == "contribution",
+            SocialGroup.group_type == "savings",
+        ).first()
+        if contribution is None:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Add savings to a shared goal before claiming this reward.")
+        xp = 50
     elif action_id.startswith("goal-completed:"):
         try:
             goal_id = int(action_id.split(":", 1)[1])
@@ -107,6 +171,22 @@ def claim_reward(
 
     total = db.query(func.coalesce(func.sum(RewardClaim.xp), 0)).filter_by(user_id=current_user.id).scalar() or 0
     return RewardClaimResponse(xp_awarded=xp, total_xp=int(total))
+
+
+@router.get("/me/quest-status", response_model=RewardQuestStatusResponse)
+def get_reward_quest_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    has_accepted_friend = db.query(Friendship.id).filter(
+        Friendship.status == "accepted",
+        or_(Friendship.requester_user_id == current_user.id, Friendship.addressee_user_id == current_user.id),
+    ).first() is not None
+    has_group_task = db.query(SocialGroupActivity.id).join(
+        SocialGroup, SocialGroup.id == SocialGroupActivity.group_id,
+    ).filter(
+        SocialGroupActivity.user_id == current_user.id,
+        SocialGroupActivity.activity_type == "contribution",
+        SocialGroup.group_type == "savings",
+    ).first() is not None
+    return RewardQuestStatusResponse(has_accepted_friend=has_accepted_friend, has_group_task=has_group_task)
 
 
 @router.get("/me", response_model=UserResponse)

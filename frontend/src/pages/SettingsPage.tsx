@@ -45,10 +45,6 @@ const themes: {
   },
 ];
 
-const earnedThemeSettings = [
-  { id: "copper-ledger", name: "Copper Ledger", description: "Use the warm copper accent across CashFlow." },
-];
-
 function reminderTimeOptions(currentValue: string) {
   const values = Array.from({ length: 96 }, (_, index) => {
     const minutes = index * 15;
@@ -110,10 +106,6 @@ export default function SettingsPage() {
   function updateRewardsTag(enabled: boolean) {
     setShowRewardsTag(enabled);
     saveShowRewardsTag(enabled);
-  }
-
-  function updateRewardTheme(themeId: string, enabled: boolean) {
-    if (setRewardThemeEnabled(themeId, enabled)) setRewardCosmetics(getRewardCosmetics());
   }
 
   function updateOrbitFrame(enabled: boolean) {
@@ -211,7 +203,7 @@ export default function SettingsPage() {
                         <span className="mt-0.5 block text-xs text-muted">{theme.description}</span>
                       </span>
                       <span className="palette-special-badge shrink-0 rounded-xl px-2.5 py-2 text-[10px] font-bold uppercase tracking-[0.14em]">Special</span>
-                      <Link to="/rewards?tab=overview" className="palette-rewards-link inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition">Get in rewards <span aria-hidden="true">→</span></Link>
+                      <Link to="/rewards#reward-gold-black" className="palette-rewards-link inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition">Get this theme <span aria-hidden="true">→</span></Link>
                     </div>
                   )}
                 </div>
@@ -223,8 +215,8 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <section className={`mt-5 grid gap-4 ${earnedThemeSettings.some((theme) => rewardCosmetics.unlockedRewardIds.includes(theme.id)) || rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
-        <div className={`flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6 ${earnedThemeSettings.some((theme) => rewardCosmetics.unlockedRewardIds.includes(theme.id)) || rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "" : "md:max-w-2xl"}`}>
+      <section className={`mt-5 grid gap-4 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
+        <div className={`flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "" : "md:max-w-2xl"}`}>
           <div className="flex min-w-0 items-start gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M12 3.5 14.7 9l6 .8-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.8 2.7-5.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
@@ -239,25 +231,6 @@ export default function SettingsPage() {
             <span className={`block size-5 rounded-full bg-white shadow transition-transform ${showRewardsTag ? "translate-x-6" : "translate-x-0"}`} />
           </button>
         </div>
-
-        {earnedThemeSettings.filter((theme) => rewardCosmetics.unlockedRewardIds.includes(theme.id)).map((theme) => {
-          const active = rewardCosmetics.equippedThemeId === theme.id;
-          return <div key={theme.id} className="flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-primary/25 bg-surface p-5 shadow-sm sm:p-6">
-            <div className="flex min-w-0 items-start gap-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.1a2.1 2.1 0 0 0 1.5-3.6 1.4 1.4 0 0 1 1-2.4h1.1a3.8 3.8 0 0 0 3.8-3.8c0-4.5-4.3-7.2-8.5-7.2Z" stroke="currentColor" strokeWidth="1.6" /><circle cx="7.8" cy="10" r=".8" fill="currentColor"/><circle cx="11" cy="7.7" r=".8" fill="currentColor"/><circle cx="15" cy="9" r=".8" fill="currentColor"/></svg>
-              </span>
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">Earned theme</p>
-                <h2 className="mt-1 text-base font-bold text-text">{theme.name}</h2>
-                <p className="mt-1 text-sm leading-5 text-muted">{theme.description} Turn it off to return to your selected palette.</p>
-              </div>
-            </div>
-            <button type="button" role="switch" aria-checked={active} aria-label={`Use the ${theme.name} earned theme`} onClick={() => updateRewardTheme(theme.id, !active)} className={`reminder-switch relative h-8 w-[3.5rem] shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${active ? "border-primary bg-primary" : "border-border bg-background"}`}>
-              <span className={`block size-5 rounded-full bg-white shadow transition-transform ${active ? "translate-x-6" : "translate-x-0"}`} />
-            </button>
-          </div>
-        })}
 
         {rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) && (
           <div className="flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-chart-3/25 bg-surface p-5 shadow-sm sm:p-6">

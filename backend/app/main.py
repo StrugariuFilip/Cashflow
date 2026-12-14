@@ -8,6 +8,7 @@ from app.api.routes import router
 from app.api.auth import router as auth_router
 from app.api.users import router as users_router
 from app.api.financial import router as financial_router
+from app.api.social import router as social_router
 from app.core.errors import register_error_handlers
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -26,6 +27,7 @@ app.include_router(router, prefix="/api/v1")
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
 app.include_router(financial_router, prefix="/api/v1")
+app.include_router(social_router, prefix="/api/v1")
 
 @app.get("/health")
 def health_check():

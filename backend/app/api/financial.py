@@ -11,6 +11,7 @@ from app.core.expense_categories import get_expense_category_group
 from app.models.category_budget import CategoryBudget
 from app.models.savings_goal import SavingsGoal
 from app.models.savings_contribution import SavingsContribution
+from app.models.social import SocialGroup, SocialGroupMember
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.schemas.financial import (
@@ -167,7 +168,7 @@ def _current_month_range(today: date) -> tuple[date, date, str]:
     return today.replace(day=1), today.replace(day=last_day), today.strftime("%Y-%m")
 
 
-def _budget_responses(budgets: list[CategoryBudget], db: Session, user_id: int):
+def _budget_responses(budgets: list[CategoryBudget], db: Session, user_id: int, *, include_shared: bool = False):
     today = date.today()
     month_start, month_end, month_label = _current_month_range(today)
     month_expenses = (
@@ -200,6 +201,49 @@ def _budget_responses(budgets: list[CategoryBudget], db: Session, user_id: int):
                 month=month_label,
             )
         )
+    if include_shared:
+        shared_groups = (
+            db.query(SocialGroup, User)
+            .join(SocialGroupMember, SocialGroupMember.group_id == SocialGroup.id)
+            .join(User, User.id == SocialGroup.owner_user_id)
+            .filter(SocialGroupMember.user_id == user_id, SocialGroup.group_type == "spending")
+            .order_by(SocialGroup.created_at.desc())
+            .all()
+        )
+        for group, owner in shared_groups:
+            member_rows = (
+                db.query(User.first_name, User.last_name)
+                .join(SocialGroupMember, SocialGroupMember.user_id == User.id)
+                .filter(SocialGroupMember.group_id == group.id)
+                .order_by(User.first_name, User.last_name)
+                .all()
+            )
+            member_ids = [row[0] for row in db.query(SocialGroupMember.user_id).filter(SocialGroupMember.group_id == group.id).all()]
+            group_expenses = db.query(Transaction.category, Transaction.amount).filter(
+                Transaction.user_id.in_(member_ids),
+                Transaction.type == "expense",
+                Transaction.transaction_date >= month_start,
+                Transaction.transaction_date <= month_end,
+            ).all() if member_ids else []
+            spent = sum(
+                (Decimal(amount) for category, amount in group_expenses if get_expense_category_group(category) == group.category),
+                ZERO,
+            )
+            limit = Decimal(group.target_amount)
+            results.append(CategoryBudgetResponse(
+                id=-group.id,
+                category=group.category,
+                monthly_limit=limit,
+                spent_amount=spent,
+                remaining_amount=limit - spent,
+                progress_percentage=round(float(spent / limit * 100), 1),
+                month=month_label,
+                is_shared=True,
+                group_id=group.id,
+                group_name=group.name,
+                created_by=f"{owner.first_name} {owner.last_name}".strip(),
+                member_names=[f"{first_name} {last_name}".strip() for first_name, last_name in member_rows],
+            ))
     return results
 
 
@@ -214,7 +258,7 @@ def list_category_budgets(
         .order_by(CategoryBudget.category)
         .all()
     )
-    return _budget_responses(budgets, db, current_user.id)
+    return _budget_responses(budgets, db, current_user.id, include_shared=True)
 
 
 @router.post(

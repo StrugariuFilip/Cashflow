@@ -11,6 +11,7 @@ import SettingsPage from "./pages/SettingsPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
 import GoalsPage from "./pages/GoalsPage";
 import RewardsPage from "./pages/RewardsPage";
+import FriendsPage from "./pages/FriendsPage";
 import SessionExpirationWatcher from "./components/SessionExpirationWatcher";
 import { applyMode, applyTheme, getSavedMode, getSavedTheme } from "./lib/preferences";
 import { applyEquippedRewardTheme, REWARDS_UPDATED_EVENT } from "./lib/rewards";
@@ -78,6 +79,14 @@ export default function App() {
           element={
             <Protected>
               <RewardsPage />
+            </Protected>
+          }
+        />
+        <Route
+          path="/friends"
+          element={
+            <Protected>
+              <FriendsPage />
             </Protected>
           }
         />

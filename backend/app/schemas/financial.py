@@ -85,3 +85,8 @@ class CategoryBudgetResponse(BaseModel):
     remaining_amount: Decimal
     progress_percentage: float
     month: str
+    is_shared: bool = False
+    group_id: int | None = None
+    group_name: str | None = None
+    created_by: str | None = None
+    member_names: list[str] = Field(default_factory=list)
