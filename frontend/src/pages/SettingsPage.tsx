@@ -5,7 +5,7 @@ import PageLayout from "../components/PageLayout";
 import ThemedSelect from "../components/ThemedSelect";
 import { applyTheme, getSavedTheme, getShowRewardsTag, REWARDS_TAG_SETTING_EVENT, saveShowRewardsTag, type ColorTheme } from "../lib/preferences";
 import { getDailyReminderSettings, saveDailyReminderSettings, type DailyReminderSettings } from "../lib/notifications";
-import { getRewardCosmetics, GOLD_BLACK_THEME_ID, ORBIT_FRAME_ID, REWARDS_UPDATED_EVENT, setOrbitFrameEnabled, setRewardThemeEnabled } from "../lib/rewards";
+import { getRewardCosmetics, GOLD_BLACK_THEME_ID, LEGEND_FRAME_ID, ORBIT_FRAME_ID, REWARDS_UPDATED_EVENT, setProfileFrameEnabled, setRewardThemeEnabled } from "../lib/rewards";
 
 const themes: {
   id: ColorTheme | typeof GOLD_BLACK_THEME_ID;
@@ -108,8 +108,8 @@ export default function SettingsPage() {
     saveShowRewardsTag(enabled);
   }
 
-  function updateOrbitFrame(enabled: boolean) {
-    if (setOrbitFrameEnabled(enabled)) setRewardCosmetics(getRewardCosmetics());
+  function updateProfileFrame(frameId: string, enabled: boolean) {
+    if (setProfileFrameEnabled(frameId, enabled)) setRewardCosmetics(getRewardCosmetics());
   }
 
   return (
@@ -215,8 +215,8 @@ export default function SettingsPage() {
         </section>
       </div>
 
-      <section className={`mt-5 grid gap-4 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
-        <div className={`flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) ? "" : "md:max-w-2xl"}`}>
+      <section className={`mt-5 grid gap-4 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) || rewardCosmetics.unlockedRewardIds.includes(LEGEND_FRAME_ID) ? "md:grid-cols-2" : "md:grid-cols-1"}`}>
+        <div className={`flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6 ${rewardCosmetics.unlockedRewardIds.includes(ORBIT_FRAME_ID) || rewardCosmetics.unlockedRewardIds.includes(LEGEND_FRAME_ID) ? "" : "md:max-w-2xl"}`}>
           <div className="flex min-w-0 items-start gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M12 3.5 14.7 9l6 .8-4.3 4.2 1 6-5.4-2.8-5.4 2.8 1-6-4.3-4.2 6-.8 2.7-5.5Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
@@ -244,8 +244,26 @@ export default function SettingsPage() {
                 <p className="mt-1 text-sm leading-5 text-muted">Add a glowing orbit treatment around your profile photo. You can turn it off anytime.</p>
               </div>
             </div>
-            <button type="button" role="switch" aria-checked={rewardCosmetics.equippedProfileFrameId === ORBIT_FRAME_ID} aria-label="Show the Orbit Frame on your profile photo" onClick={() => updateOrbitFrame(rewardCosmetics.equippedProfileFrameId !== ORBIT_FRAME_ID)} className={`reminder-switch relative h-8 w-[3.5rem] shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${rewardCosmetics.equippedProfileFrameId === ORBIT_FRAME_ID ? "border-chart-3 bg-chart-3" : "border-border bg-background"}`}>
+            <button type="button" role="switch" aria-checked={rewardCosmetics.equippedProfileFrameId === ORBIT_FRAME_ID} aria-label="Show the Orbit Frame on your profile photo" onClick={() => updateProfileFrame(ORBIT_FRAME_ID, rewardCosmetics.equippedProfileFrameId !== ORBIT_FRAME_ID)} className={`reminder-switch relative h-8 w-[3.5rem] shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${rewardCosmetics.equippedProfileFrameId === ORBIT_FRAME_ID ? "border-chart-3 bg-chart-3" : "border-border bg-background"}`}>
               <span className={`block size-5 rounded-full bg-white shadow transition-transform ${rewardCosmetics.equippedProfileFrameId === ORBIT_FRAME_ID ? "translate-x-6" : "translate-x-0"}`} />
+            </button>
+          </div>
+        )}
+
+        {rewardCosmetics.unlockedRewardIds.includes(LEGEND_FRAME_ID) && (
+          <div className="flex min-w-0 items-center justify-between gap-5 rounded-[24px] border border-[#f5c56b]/35 bg-surface p-5 shadow-sm sm:p-6">
+            <div className="flex min-w-0 items-start gap-4">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#f5c56b]/10 text-[#f5c56b]" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M12 2.8 14.9 8.6l6.4.9-4.6 4.5 1.1 6.4L12 17.4l-5.8 3 1.1-6.4L2.7 9.5l6.4-.9L12 2.8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /></svg>
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#f5c56b]">Level 10 frame</p>
+                <h2 className="mt-1 text-base font-bold text-text">Legend Aura</h2>
+                <p className="mt-1 text-sm leading-5 text-muted">An animated golden-violet aura with orbiting sparks. You can turn it off anytime.</p>
+              </div>
+            </div>
+            <button type="button" role="switch" aria-checked={rewardCosmetics.equippedProfileFrameId === LEGEND_FRAME_ID} aria-label="Show the Legend Aura frame on your profile photo" onClick={() => updateProfileFrame(LEGEND_FRAME_ID, rewardCosmetics.equippedProfileFrameId !== LEGEND_FRAME_ID)} className={`reminder-switch relative h-8 w-[3.5rem] shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${rewardCosmetics.equippedProfileFrameId === LEGEND_FRAME_ID ? "border-[#f5c56b] bg-[#f5c56b]" : "border-border bg-background"}`}>
+              <span className={`block size-5 rounded-full bg-white shadow transition-transform ${rewardCosmetics.equippedProfileFrameId === LEGEND_FRAME_ID ? "translate-x-6" : "translate-x-0"}`} />
             </button>
           </div>
         )}

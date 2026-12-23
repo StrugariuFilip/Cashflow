@@ -7,7 +7,7 @@ import DatePicker from "../components/DatePicker";
 import ThemedSelect from "../components/ThemedSelect";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
-import { awardRewardOnce, COMPLETED_GOAL_POINTS, FIRST_BUDGET_POINTS, FIRST_GOAL_POINTS, markRewardActionClaimed } from "../lib/rewards";
+import { awardRewardOnce, COMPLETED_GOAL_POINTS, FIRST_BUDGET_POINTS, FIRST_GOAL_POINTS, getProfileFrameAvatarClass, getRewardTitleName, markRewardActionClaimed } from "../lib/rewards";
 import {
   addGoalCompletedNotification,
   getDaysUntilDate,
@@ -218,6 +218,9 @@ export default function GoalsPage() {
   async function submitContribution(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!activeGoal) return;
+    const rawAmount = contribution.trim();
+    if (!rawAmount) { toast.error("Enter the amount you saved."); return; }
+    if (!Number.isFinite(Number(rawAmount)) || Number(rawAmount) <= 0) { toast.error("Enter an amount greater than zero."); return; }
     setSaving(true);
     try {
       const savedGoal = await apiRequest<SavingsGoal>(`/goals/${activeGoal.id}/contributions`, {
@@ -250,15 +253,20 @@ export default function GoalsPage() {
 
   async function addSharedContribution(event: FormEvent<HTMLFormElement>, plan: SharedPlan) {
     event.preventDefault();
+    const rawAmount = (sharedContributionAmounts[plan.id] ?? "").trim();
+    if (!rawAmount) { toast.error("Enter an amount first."); return; }
+    const numericAmount = Number(rawAmount);
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) { toast.error("Enter an amount greater than zero."); return; }
+    const note = (sharedContributionNotes[plan.id] ?? "").trim();
     setSavingSharedPlanId(plan.id);
     try {
       await apiRequest(`/social/groups/${plan.id}/activities`, {
         method: "POST",
-        body: JSON.stringify({ amount: sharedContributionAmounts[plan.id], description: sharedContributionNotes[plan.id] || null }),
+        body: JSON.stringify({ amount: rawAmount, description: note || null }),
       });
       setSharedContributionAmounts((current) => ({ ...current, [plan.id]: "" }));
       setSharedContributionNotes((current) => ({ ...current, [plan.id]: "" }));
-      toast.success("Shared savings added.");
+      toast.success("Shared savings added.", { description: `+${formatAmount(rawAmount)} added to “${plan.name}”.` });
       await loadData();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not add to this shared goal.");
@@ -436,22 +444,55 @@ export default function GoalsPage() {
                   const complete = isSavings && Number(current) >= Number(plan.target_amount);
                   const creator = plan.members.find((member) => member.role === "owner");
                   const isOwner = plan.members.some((member) => member.user_id === myUserId && member.role === "owner");
-                  return <article key={plan.id} className={`relative overflow-hidden rounded-[22px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-chart-3/45 bg-gradient-to-br from-chart-3/10 via-surface to-accent/10" : "border-border/70 bg-surface hover:border-accent/35"}`}>
-                    {complete && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-chart-3 via-accent to-primary" />}
+                  return <article key={plan.id} className={`shared-plan-card relative overflow-hidden rounded-[22px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "shared-plan-card-complete" : overLimit ? "shared-plan-card-over" : "border-border/70 bg-surface hover:border-accent/35"}`}>
+                    {complete && <span aria-hidden="true" className="plan-complete-fx" />}
+                    {overLimit && <span aria-hidden="true" className="plan-over-fx" />}
                     <div className="relative">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-accent">{isSavings ? "Group savings goal" : "Group spending limit"}</p><h3 className="mt-1 truncate text-lg font-bold text-text">{plan.name}</h3>{plan.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{plan.description}</p>}</div>
-                      <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "border-chart-3/35 bg-chart-3/10 text-chart-3" : overLimit ? "border-danger/30 bg-danger/10 text-danger" : "border-border bg-background/70 text-muted"}`}>{complete ? "Completed" : overLimit ? "Over limit" : `${plan.members.length} friends`}</span>
+                      <span className={`plan-status shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "plan-status-complete" : overLimit ? "plan-status-over" : "border-border bg-background/70 text-muted"}`}>{complete ? <><GoalCompletedIcon /> Completed</> : overLimit ? "Over limit" : `${plan.members.length} friends`}</span>
                     </div>
                     <p className="mt-2 text-xs text-muted">Created by <span className="font-medium text-text">{creator ? `${creator.first_name} ${creator.last_name}` : "a group member"}</span></p>
-                    <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-[11px] text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{member.equipped_title_id === "steady-builder" && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-accent">Steady Builder</span>}</span>)}</div>
+                    <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-[11px] text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{getRewardTitleName(member.equipped_title_id) && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-accent">{getRewardTitleName(member.equipped_title_id)}</span>}</span>)}</div>
                     <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${complete ? "text-chart-3" : "text-accent"}`}>{Math.round(progress)}%</p></div>
                     <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={isSavings ? "accent" : "primary"} />
                     <p className="mt-2 text-xs text-muted">{complete ? "Your group reached its shared savings target." : isSavings ? "Contributed toward the shared target" : `Spent this month${plan.category ? ` · ${plan.category}` : ""}`}</p>
-                    {complete && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-chart-3/25 bg-chart-3/10 px-3 py-2 text-xs font-semibold text-chart-3"><GoalCompletedIcon /> Group goal completed</p>}
-                    <div className="mt-4 border-t border-border/70 pt-3"><h4 className="text-xs font-semibold text-text">{isSavings ? "Savings history" : "Spending history"}</h4>{plan.activities.length === 0 ? <p className="mt-2 text-xs text-muted">{isSavings ? "No contributions yet." : "No expenses recorded this month."}</p> : <ul className="themed-scrollbar mt-2 max-h-36 divide-y divide-border/60 overflow-y-auto">{plan.activities.map((activity) => <li key={`${activity.activity_type}-${activity.user_id}-${activity.id}`} className="flex items-center gap-2.5 py-2"><GroupMemberAvatar name={activity.name} image={activity.avatar_data ?? null} frameId={activity.equipped_profile_frame_id ?? null} /><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-text">{activity.name}{activity.equipped_title_id === "steady-builder" && <span className="ml-1.5 rounded-full border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-[9px] font-semibold text-accent">Steady Builder</span>} · {activity.description || (isSavings ? "Saved" : "Spent")}</span><span className="text-[10px] text-muted">{formatDate(activity.created_at.slice(0, 10))}</span></span><span className={`shrink-0 text-xs font-semibold tabular-nums ${isSavings ? "text-cashflow-income" : "text-cashflow-expense"}`}>{isSavings ? "+" : "−"}{formatAmount(activity.amount)}</span></li>)}</ul>}</div>
-                    {isSavings && progress < 100 && <form onSubmit={(event) => void addSharedContribution(event, plan)} className="mt-4 grid gap-2 border-t border-border/70 pt-4 sm:grid-cols-[.8fr_1.2fr_auto]">
-                      <input required type="number" min="0.01" step="0.01" value={sharedContributionAmounts[plan.id] ?? ""} onChange={(event) => setSharedContributionAmounts((current) => ({ ...current, [plan.id]: event.target.value }))} placeholder="Amount" aria-label={`Add to ${plan.name}`} className={inputClass} />
+                    {complete && <p className="plan-completed-badge mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><GoalCompletedIcon /> Group goal completed</p>}
+                    <div className="shared-history mt-4 border-t border-border/70 pt-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-xs font-semibold text-text">{isSavings ? "Savings history" : "Spending history"}</h4>
+                        {plan.activities.length > 0 && <span className="shared-history-count">{plan.activities.length} {plan.activities.length === 1 ? "entry" : "entries"}</span>}
+                      </div>
+                      {plan.activities.length === 0 ? (
+                        <p className="mt-2 rounded-xl border border-dashed border-border/70 bg-background/35 px-3 py-3 text-xs text-muted">{isSavings ? "No contributions yet. Add the first one above." : "No expenses recorded this month."}</p>
+                      ) : (
+                        <ul className="themed-scrollbar shared-history-list mt-2.5 divide-y divide-border/50 overflow-y-auto">
+                          {plan.activities.map((activity) => {
+                            const titleName = getRewardTitleName(activity.equipped_title_id);
+                            const note = activity.description || (isSavings ? "Saved" : "Spent");
+                            return (
+                              <li key={`${activity.activity_type}-${activity.user_id}-${activity.id}`} className="shared-history-row">
+                                <GroupMemberAvatar name={activity.name} image={activity.avatar_data ?? null} frameId={activity.equipped_profile_frame_id ?? null} />
+                                <span className="min-w-0 flex-1">
+                                  <span className="flex min-w-0 items-center gap-1.5">
+                                    <span className="truncate text-xs font-semibold text-text">{activity.name}</span>
+                                    {titleName && <span className="shared-history-title">{titleName}</span>}
+                                  </span>
+                                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted">
+                                    <span className="truncate">{note}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className="shrink-0">{formatDate(activity.created_at.slice(0, 10))}</span>
+                                  </span>
+                                </span>
+                                <span className={`shared-history-amount ${isSavings ? "text-cashflow-income" : "text-cashflow-expense"}`}>{isSavings ? "+" : "−"}{formatAmount(activity.amount)}</span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                    {isSavings && progress < 100 && <form noValidate onSubmit={(event) => void addSharedContribution(event, plan)} className="mt-4 grid gap-2 border-t border-border/70 pt-4 sm:grid-cols-[.8fr_1.2fr_auto]">
+                      <input type="number" inputMode="decimal" min="0.01" step="0.01" value={sharedContributionAmounts[plan.id] ?? ""} onChange={(event) => setSharedContributionAmounts((current) => ({ ...current, [plan.id]: event.target.value }))} placeholder="Amount" aria-label={`Add to ${plan.name}`} className={inputClass} />
                       <input value={sharedContributionNotes[plan.id] ?? ""} onChange={(event) => setSharedContributionNotes((current) => ({ ...current, [plan.id]: event.target.value }))} placeholder="Savings note (optional)" aria-label={`Savings note for ${plan.name}`} className={inputClass} />
                       <button type="submit" disabled={savingSharedPlanId === plan.id} className="cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-background shadow-sm transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-lg hover:shadow-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{savingSharedPlanId === plan.id ? "Adding…" : "Add savings"}</button>
                     </form>}
@@ -586,7 +627,7 @@ export default function GoalsPage() {
 
       {dialog === "contribution" && activeGoal && (
         <Modal title="Add to your savings" description={`Record money you have set aside for “${activeGoal.title}”. This only updates goal progress; it does not create a transaction.`} onClose={() => { setDialog(null); setActiveGoal(null); }}>
-          <form onSubmit={submitContribution} className="space-y-4">
+          <form noValidate onSubmit={submitContribution} className="space-y-4">
             <label className="block text-sm font-medium text-text">Amount saved
               <input autoFocus required type="number" min="0.01" max="9999999999.99" step="0.01" value={contribution} onChange={(event) => setContribution(event.target.value)} placeholder="100.00" className={`${inputClass} mt-2`} />
             </label>
@@ -661,8 +702,8 @@ function GoalCompletedIcon() {
 }
 
 function GroupMemberAvatar({ name, image, frameId }: { name: string; image: string | null; frameId: string | null }) {
-  return <span className={`flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-surface text-[9px] font-semibold text-accent ${frameId === "orbit-frame" ? "orbit-frame-avatar" : "border-border"}`}>
-    {image ? <img src={image} alt="" className="size-full object-cover" /> : name.split(" ").map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase()}
+  return <span className={`flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-surface text-[9px] font-semibold text-accent ${getProfileFrameAvatarClass(frameId)}`}>
+  {image ? <img src={image} alt="" className="size-full object-cover" /> : name.split(" ").map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase()}
   </span>;
 }
 

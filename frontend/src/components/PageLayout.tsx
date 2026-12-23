@@ -6,7 +6,7 @@ import { clearToken } from "../lib/auth";
 import { getToken } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { applyMode, getSavedMode, type ColorMode } from "../lib/preferences";
-import { getEquippedProfileFrame, REWARDS_UPDATED_EVENT } from "../lib/rewards";
+import { applyEquippedRewardTheme, getEquippedProfileFrame, getProfileFrameAvatarClass, LEGEND_FRAME_ID, ORBIT_FRAME_ID, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import CashFlowPet from "./CashFlowPet";
 import CashFlowMark from "./CashFlowMark";
 import {
@@ -222,7 +222,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
       .then((profile) => {
         if (!active || !profile?.email) return;
         setAvatarData(profile.avatar_data ?? "");
-        if (profile.equipped_profile_frame_id !== undefined) setAvatarFrame(profile.equipped_profile_frame_id);
+        setAvatarFrame(getEquippedProfileFrame() ?? profile.equipped_profile_frame_id ?? null);
         const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ").trim();
         const username = profile.email.split("@")[0].split(/[._-]+/).filter(Boolean);
         setDisplayName(fullName || username.map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" "));
@@ -257,6 +257,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
     const next: ColorMode = mode === "dark" ? "light" : "dark";
     setMode(next);
     applyMode(next);
+    applyEquippedRewardTheme();
   }
 
   function toggleNotifications() {
@@ -448,8 +449,28 @@ export default function PageLayout({ children }: { children: ReactNode }) {
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "light" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="sun" /></span>
                 <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "dark" ? "bg-accent/15 text-accent" : ""}`}><NavIcon kind="moon" /></span>
               </button>
-              <Link to="/profile" aria-label="Open profile" title="Open profile" className={`group flex size-10 items-center justify-center overflow-hidden rounded-full border bg-gradient-to-br from-accent/30 to-primary/30 text-text transition hover:ring-2 hover:ring-accent/40 ${avatarFrame === "orbit-frame" ? "orbit-frame-avatar" : "border-border"}`}>
-                {avatarData ? <img src={avatarData} alt="" width={40} height={40} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-background/50"><NavIcon kind="profile" /></span>}
+              <Link to="/profile" aria-label="Open profile" title="Open profile" className="group relative inline-flex size-10 shrink-0 items-center justify-center rounded-full">
+                <span className={`avatar-shell relative inline-flex size-10 items-center justify-center transition duration-200 group-hover:scale-[1.04] ${avatarFrame === LEGEND_FRAME_ID ? "legend-avatar-shell" : avatarFrame === ORBIT_FRAME_ID ? "orbit-avatar-shell" : ""}`}>
+                  {avatarFrame === LEGEND_FRAME_ID && (
+                    <>
+                      <span className="legend-avatar-ring legend-avatar-ring-one" aria-hidden="true" />
+                      <span className="legend-avatar-ring legend-avatar-ring-two" aria-hidden="true" />
+                      {Array.from({ length: 8 }, (_, index) => <span key={index} className={`legend-avatar-spark legend-avatar-spark-${index + 1}`} aria-hidden="true" />)}
+                    </>
+                  )}
+                  {avatarFrame === ORBIT_FRAME_ID && (
+                    <>
+                      <span className="orbit-avatar-ring orbit-avatar-ring-one" aria-hidden="true" />
+                      <span className="orbit-avatar-ring orbit-avatar-ring-two" aria-hidden="true" />
+                      {Array.from({ length: 4 }, (_, index) => <span key={index} className={`orbit-avatar-spark orbit-avatar-spark-${index + 1}`} aria-hidden="true" />)}
+                    </>
+                  )}
+                  <span className={`avatar-core relative z-[1] flex size-full items-center justify-center overflow-hidden rounded-full border bg-gradient-to-br from-accent/30 to-primary/30 text-text ${avatarFrame === LEGEND_FRAME_ID ? "legend-avatar-core" : avatarFrame === ORBIT_FRAME_ID ? "orbit-avatar-core" : `${getProfileFrameAvatarClass(avatarFrame)} group-hover:ring-2 group-hover:ring-accent/40`}`}>
+                    {avatarData ? <img src={avatarData} alt="" width={40} height={40} className="size-full object-cover" /> : <span className="flex size-full items-center justify-center bg-background/50"><NavIcon kind="profile" /></span>}
+                    {avatarFrame === LEGEND_FRAME_ID && <span className="legend-avatar-shine" aria-hidden="true" />}
+                    {avatarFrame === ORBIT_FRAME_ID && <span className="orbit-avatar-shine" aria-hidden="true" />}
+                  </span>
+                </span>
               </Link>
             </div>
           </header>
