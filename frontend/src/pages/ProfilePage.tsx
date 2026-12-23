@@ -6,7 +6,7 @@ import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import { API_URL } from "../lib/api";
 import { clearToken, getToken } from "../lib/auth";
-import { getEquippedProfileFrame, getEquippedRewardTitle, REWARDS_UPDATED_EVENT } from "../lib/rewards";
+import { getEquippedProfileFrame, getEquippedRewardTitle, LEGEND_FRAME_ID, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import { getShowRewardsTag, REWARDS_TAG_SETTING_EVENT } from "../lib/preferences";
 
 type UserProfile = {
@@ -35,13 +35,13 @@ export default function ProfilePage() {
   const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [rewardTitle, setRewardTitle] = useState(getEquippedRewardTitle);
-  const [hasOrbitFrame, setHasOrbitFrame] = useState(Boolean(getEquippedProfileFrame()));
+  const [profileFrame, setProfileFrame] = useState<string | null>(getEquippedProfileFrame);
   const [showRewardsTag, setShowRewardsTag] = useState(getShowRewardsTag);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const refreshTitle = () => setRewardTitle(getEquippedRewardTitle());
-    const refreshFrame = () => setHasOrbitFrame(Boolean(getEquippedProfileFrame()));
+    const refreshFrame = () => setProfileFrame(getEquippedProfileFrame());
     const refreshTagPreference = () => setShowRewardsTag(getShowRewardsTag());
     window.addEventListener(REWARDS_UPDATED_EVENT, refreshTitle);
     window.addEventListener(REWARDS_UPDATED_EVENT, refreshFrame);
@@ -96,6 +96,8 @@ export default function ProfilePage() {
     ? `${profile.first_name.slice(0, 1)}${profile.last_name.slice(0, 1)}`.toUpperCase() || "C"
     : "C";
   const visiblePhoto = previewUrl || profile?.avatar_data || "";
+  const hasOrbitFrame = profileFrame === "orbit-frame";
+  const hasLegendFrame = profileFrame === LEGEND_FRAME_ID;
 
   function logout() {
     clearToken();
@@ -241,7 +243,7 @@ export default function ProfilePage() {
         <section className="profile-identity-card relative min-w-0 overflow-hidden rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
           <div className="flex flex-col gap-6 md:flex-row md:items-center">
             <div className="flex min-w-0 items-center gap-5">
-              <div className={`relative size-[88px] shrink-0 rounded-full p-1 sm:size-[104px] ${hasOrbitFrame ? "profile-orbit-frame-active" : ""}`}>
+              <div className={`relative size-[88px] shrink-0 rounded-full p-1 sm:size-[104px] ${hasLegendFrame ? "profile-legend-frame-active" : hasOrbitFrame ? "profile-orbit-frame-active" : ""}`}>
                 {hasOrbitFrame && (
                   <>
                     <span className="profile-orbit-frame-track pointer-events-none absolute -inset-1 rounded-full" aria-hidden="true" />
@@ -250,15 +252,31 @@ export default function ProfilePage() {
                     <span className="profile-orbit-particle profile-orbit-particle-three pointer-events-none absolute" aria-hidden="true" />
                   </>
                 )}
-                <div className={`profile-avatar relative size-full overflow-hidden rounded-full border-2 bg-background text-xl font-bold text-accent transition-all duration-300 ${hasOrbitFrame ? "border-background" : "border-border"}`}>
+                {hasLegendFrame && (
+                  <>
+                    <span className="legend-frame-ring pointer-events-none absolute -inset-1.5 rounded-full" aria-hidden="true" />
+                    <span className="legend-frame-ring legend-frame-ring-two pointer-events-none absolute -inset-2.5 rounded-full" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-one pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-two pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-three pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-four pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-five pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-six pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-seven pointer-events-none absolute" aria-hidden="true" />
+                    <span className="legend-frame-spark legend-frame-spark-eight pointer-events-none absolute" aria-hidden="true" />
+                  </>
+                )}
+                <div className={`profile-avatar relative size-full overflow-hidden rounded-full border-2 bg-background text-xl font-bold text-accent transition-all duration-300 ${hasOrbitFrame || hasLegendFrame ? "border-background" : "border-border"}`}>
                   {visiblePhoto ? (
                     <img src={visiblePhoto} alt={`${fullName || "Your"} profile`} width={96} height={96} className="size-full object-cover" />
                   ) : (
                     <span className="flex size-full items-center justify-center">{initials}</span>
                   )}
                   {hasOrbitFrame && <span className="profile-orbit-photo-shine pointer-events-none absolute inset-y-[-40%] left-[-48%] z-[2] w-[42%]" aria-hidden="true" />}
+                  {hasLegendFrame && <span className="profile-legend-photo-shine pointer-events-none absolute inset-y-[-40%] left-[-48%] z-[2] w-[42%]" aria-hidden="true" />}
                 </div>
                 {hasOrbitFrame && <span className="pointer-events-none absolute inset-0 rounded-full border border-chart-3/75 shadow-[0_0_20px_color-mix(in_srgb,var(--color-chart-3)_45%,transparent)]" aria-hidden="true" />}
+                {hasLegendFrame && <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#ffd27a]/80 shadow-[0_0_24px_rgba(245,197,107,0.55),inset_0_0_12px_rgba(183,138,250,0.45)]" aria-hidden="true" />}
               </div>
               <div className="min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">CashFlow profile</p>
@@ -266,7 +284,7 @@ export default function ProfilePage() {
                 <p className="mt-1 truncate text-sm text-muted">{profile?.email ?? "Personal CashFlow account"}</p>
                 {showRewardsTag && <Link to="/rewards" className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition hover:border-accent/50 hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                   <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
-                  <span className="truncate">{rewardTitle ?? "CashFlow member"}</span>
+                  {rewardTitle === "CashFlow Legend" ? <span className="legend-title-badge"><span className="legend-title-text relative z-[1]">{rewardTitle}</span></span> : <span className="truncate">{rewardTitle ?? "CashFlow member"}</span>}
                   <span className="shrink-0 text-muted">· Rewards</span>
                 </Link>}
               </div>

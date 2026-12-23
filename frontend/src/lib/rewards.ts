@@ -9,6 +9,62 @@ export const DAILY_TRANSACTION_QUEST_POINTS = 25;
 export const FIRST_GOAL_POINTS = 50;
 export const FIRST_BUDGET_POINTS = 50;
 export const COMPLETED_GOAL_POINTS = 100;
+export const MAX_LEVEL = 10;
+export const XP_PER_LEVEL = 1000;
+export const LEVEL_TEN_TITLE_ID = "cashflow-legend";
+export const LEGEND_FRAME_ID = "legend-aura";
+export const LEVEL_RANKS = [
+  "First Steps",
+  "Getting Started",
+  "Steady Saver",
+  "Budget Builder",
+  "Halfway Hero",
+  "Money Minded",
+  "Wealth Builder",
+  "CashFlow Pro",
+  "Elite Planner",
+  "CashFlow Legend",
+] as const;
+
+export type LevelInfo = {
+  level: number;
+  rank: string;
+  xpIntoLevel: number;
+  xpForLevel: number;
+  progressPercent: number;
+  xpToNextLevel: number;
+  isMaxLevel: boolean;
+  lifetimeXp: number;
+};
+
+export function getLevelInfo(lifetimeXp: number): LevelInfo {
+  const safeXp = Number.isFinite(lifetimeXp) && lifetimeXp > 0 ? Math.floor(lifetimeXp) : 0;
+  const level = Math.min(MAX_LEVEL, Math.floor(safeXp / XP_PER_LEVEL) + 1);
+  const isMaxLevel = level >= MAX_LEVEL;
+  const xpIntoLevel = isMaxLevel ? XP_PER_LEVEL : safeXp % XP_PER_LEVEL;
+  return {
+    level,
+    rank: LEVEL_RANKS[level - 1],
+    xpIntoLevel,
+    xpForLevel: XP_PER_LEVEL,
+    progressPercent: isMaxLevel ? 100 : (xpIntoLevel / XP_PER_LEVEL) * 100,
+    xpToNextLevel: isMaxLevel ? 0 : XP_PER_LEVEL - xpIntoLevel,
+    isMaxLevel,
+    lifetimeXp: safeXp,
+  };
+}
+
+export function getRewardTitleName(titleId?: string | null) {
+  if (titleId === "steady-builder") return "Steady Builder";
+  if (titleId === LEVEL_TEN_TITLE_ID) return "CashFlow Legend";
+  return null;
+}
+
+export function getProfileFrameAvatarClass(frameId?: string | null) {
+  if (frameId === ORBIT_FRAME_ID) return "orbit-frame-avatar";
+  if (frameId === LEGEND_FRAME_ID) return "legend-frame-avatar";
+  return "border-border";
+}
 
 const STORAGE_PREFIX = "cashflow_rewards_preview_v1";
 const LEGACY_STORAGE_KEY = STORAGE_PREFIX;
@@ -97,7 +153,7 @@ export function awardRewardOnce(actionId: string, points: number, xp = points) {
   writeStoredRewards({
     ...current,
     points: (typeof current.points === "number" ? current.points : 680) + points,
-    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 4680) + xp,
+    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 0) + xp,
     claimedActions: [...claimed, actionId],
   });
   claimRewardOnServer(actionId);
@@ -121,9 +177,7 @@ export function markRewardActionClaimed(actionId: string) {
 }
 
 export function getEquippedRewardTitle() {
-  const rewardId = getRewardCosmetics().equippedTitleId;
-  if (rewardId === "steady-builder") return "Steady Builder";
-  return null;
+  return getRewardTitleName(getRewardCosmetics().equippedTitleId);
 }
 
 export function getEquippedProfileFrame() {
@@ -192,6 +246,18 @@ export function setOrbitFrameEnabled(enabled: boolean) {
   return true;
 }
 
+export function setProfileFrameEnabled(frameId: string, enabled: boolean) {
+  const progress = readStoredRewards();
+  const unlocked = Array.isArray(progress.unlockedRewards) ? progress.unlockedRewards : [];
+  if (!unlocked.includes(frameId)) return false;
+  writeStoredRewards({
+    ...progress,
+    equippedRewardId: progress.equippedRewardId === frameId ? null : progress.equippedRewardId,
+    equippedProfileFrameId: enabled ? frameId : null,
+  });
+  return true;
+}
+
 export function applyEquippedRewardTheme() {
   if (typeof document === "undefined") return;
   const rootStyle = document.documentElement.style;
@@ -205,6 +271,9 @@ export function applyEquippedRewardTheme() {
   delete document.documentElement.dataset.rewardTheme;
 
   if (!getToken()) return;
+
+  // Reward palettes are dark-only. In light mode the standard light palette stays in control.
+  if (document.documentElement.dataset.mode === "light") return;
 
   const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   if (!equippedThemeId || !unlockedRewardIds.includes(equippedThemeId)) return;

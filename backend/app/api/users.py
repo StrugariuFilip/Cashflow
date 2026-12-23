@@ -32,8 +32,8 @@ class LeaderboardEntry(BaseModel):
 class EquippedCosmeticsUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    equipped_title_id: str | None = Field(default=None, pattern="^(steady-builder)?$")
-    equipped_profile_frame_id: str | None = Field(default=None, pattern="^(orbit-frame)?$")
+    equipped_title_id: str | None = Field(default=None, pattern="^(steady-builder|cashflow-legend)?$")
+    equipped_profile_frame_id: str | None = Field(default=None, pattern="^(orbit-frame|legend-aura)?$")
 
 
 class RewardClaimRequest(BaseModel):
