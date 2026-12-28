@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { getRewardStorageKey } from "../lib/rewards";
 import RewardsPage from "./RewardsPage";
@@ -32,6 +32,7 @@ function open(progress: object) {
 const stepWidths = (element: HTMLElement) => [...element.querySelectorAll<HTMLElement>("[style*=width]")].map((step) => step.style.width);
 
 function mockDevTools(status: number) {
+  vi.stubEnv("VITE_SHOW_DEV_TOOLS", "true");
   const calls: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = url.split("/api/v1")[1];
@@ -48,6 +49,8 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal("fetch", vi.fn(async (url: string) => ({ ok: true, status: 200, json: async () => responses[url.split("/api/v1")[1]] ?? {} })));
 });
+
+afterEach(() => { vi.unstubAllEnvs(); });
 
 it("shows what is locked, sells what fits the balance and unequips it again", async () => {
   const user = userEvent.setup();
@@ -109,6 +112,20 @@ it("starts a new account with nothing earned", async () => {
   expect(balance()).toHaveAccessibleName("0 coins");
   expect(screen.getByRole("heading", { name: "0 day streak" })).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Need 500 more coins, Cherry Noir" })).toBeDisabled();
+});
+
+it.each([
+  ["by default", true, undefined],
+  ["when turned off", true, "false"],
+  ["outside development", false, "true"],
+])("hides the test tools %s", async (_case, dev, value) => {
+  vi.stubEnv("DEV", dev);
+  vi.stubEnv("VITE_SHOW_DEV_TOOLS", value);
+  open({});
+  await screen.findByText("Ana Pop");
+
+  expect(screen.queryByRole("button", { name: "+100 XP test" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Reset" })).not.toBeInTheDocument();
 });
 
 it("adds test XP on the server before the page and reloads the leaderboard", async () => {

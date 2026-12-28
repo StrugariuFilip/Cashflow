@@ -214,6 +214,20 @@ Copy `backend/.env.example` to `backend/.env` and replace the sample database an
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP login credentials, if required by the provider |
 | `SMTP_FROM` | Sender address for reset emails |
 
+### Reward test tools
+
+Progress & Rewards has two test buttons, "+100 XP test" and "Reset". They are hidden by default and appear only on the development server (`npm.cmd run dev`), never in a production build. To turn them on:
+
+1. Set `ALLOW_DEV_TOOLS=true` in `backend/.env` and restart the backend. Otherwise, the endpoints return `404`.
+2. From the repository root, create `frontend/.env.local`, which Git ignores:
+
+```powershell
+if (-not (Test-Path frontend\.env.local)) { Copy-Item frontend\.env.example frontend\.env.local }
+notepad frontend\.env.local
+```
+
+3. Set `VITE_SHOW_DEV_TOOLS=true` in it and restart the frontend.
+
 ---
 
 ## API

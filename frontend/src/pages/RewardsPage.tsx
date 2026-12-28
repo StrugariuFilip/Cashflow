@@ -502,7 +502,7 @@ export default function RewardsPage() {
       title="Progress & rewards"
       actions={<>
         <Coins counting value={progress.points} size={22} className="gap-2 self-center rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-lg font-bold text-text" />
-        {import.meta.env.DEV && <>
+        {import.meta.env.DEV && import.meta.env.VITE_SHOW_DEV_TOOLS === "true" && <>
           <button type="button" disabled={devToolBusy} onClick={addTestXp} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:text-text disabled:cursor-default disabled:opacity-60">+100 XP test</button>
           <button type="button" disabled={devToolBusy} onClick={() => setConfirmReset(true)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:text-text disabled:cursor-default disabled:opacity-60">Reset</button>
         </>}
