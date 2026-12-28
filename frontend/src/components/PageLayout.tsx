@@ -350,16 +350,14 @@ export default function PageLayout({ children }: { children: ReactNode }) {
             </button>
           </div>
           <div id="mobile-navigation" className={`${mobileMenuOpen ? "block" : "hidden"} mt-2 border-t border-border/70 pt-2 lg:mt-5 lg:block lg:border-0 lg:pt-0`}>
-            <p className="mb-1 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-9">Menu</p>
-            <nav aria-label="Main navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
+            <nav aria-label="Main navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:mt-9 lg:gap-2">
               <SidebarLink to="/dashboard" kind="dashboard" label="Dashboard" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/transactions" kind="transactions" label="Transactions" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/goals" kind="goals" label="Goals & Budgets" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/rewards" kind="rewards" label="Progress & Rewards" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/friends" kind="friends" label="Friends & Groups" onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
-            <p className="mb-1 mt-2 px-3 pt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-muted/75 lg:mb-2 lg:mt-8">General</p>
-            <nav aria-label="Account navigation" className="mobile-sidebar-nav flex flex-col gap-1 lg:gap-2">
+            <nav aria-label="Account navigation" className="mobile-sidebar-nav mt-2 flex flex-col gap-1 border-t border-border/70 pt-2 lg:mt-5 lg:gap-2 lg:pt-5">
               <SidebarLink to="/profile" kind="profile" label="Profile" onNavigate={() => setMobileMenuOpen(false)} />
               <SidebarLink to="/settings" kind="settings" label="Settings" onNavigate={() => setMobileMenuOpen(false)} />
             </nav>
@@ -369,11 +367,6 @@ export default function PageLayout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className="sidebar-promo mt-5 hidden rounded-2xl border p-4 lg:block">
-          <span className="sidebar-promo-icon flex size-8 items-center justify-center rounded-lg"><NavIcon kind="spark" /></span>
-          <p className="mt-5 text-sm font-semibold">Money, in focus</p>
-          <p className="mt-1 text-xs leading-5 text-white/55">A clearer picture of your income and spending.</p>
-        </div>
         <button type="button" className="mt-4 hidden cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm text-muted transition-colors hover:bg-background hover:text-text lg:flex" onClick={logout}>
           <NavIcon kind="logout" /> Log out
         </button>
@@ -383,7 +376,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
         <div className="mx-auto max-w-[1500px]">
           <header className={`relative mb-6 flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-surface/90 px-4 py-4 text-center shadow-sm backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-5 sm:py-3 sm:text-left ${notificationsOpen ? "z-[130]" : "z-10"}`}>
             <div className="min-w-0 max-w-full sm:min-w-[170px]">
-              <p className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 break-words text-base font-semibold tracking-tight text-text sm:justify-start sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""}<span className="welcome-spark" aria-hidden="true"><NavIcon kind="spark" /></span></p>
+              <p className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-2 break-words text-base font-semibold tracking-tight text-text sm:justify-start sm:text-xl">Welcome back{displayName ? `, ${displayName}` : ""}</p>
               <p className="mt-0.5 text-xs text-muted">{subtitle}</p>
             </div>
             <div className="flex w-full items-center justify-center gap-2 sm:w-auto sm:flex-1 sm:justify-end sm:gap-3">
@@ -402,7 +395,7 @@ export default function PageLayout({ children }: { children: ReactNode }) {
                   <button type="button" aria-label="Close notifications" onClick={() => setNotificationsOpen(false)} className="fixed inset-0 z-30 cursor-default" />
                   <section id="notification-center" role="dialog" aria-modal="false" aria-labelledby="notification-title" className={`notification-center absolute right-0 top-12 z-[160] w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl ${notificationsEnabled ? "" : "is-paused"}`}>
                     <div className="flex items-center justify-between gap-3 border-b border-border/70 p-4">
-                      <div><div className="flex items-center gap-2"><h2 id="notification-title" className="text-sm font-bold text-text">Notifications</h2>{!notificationsEnabled && <span className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-muted">Paused</span>}</div><p className="mt-0.5 text-xs text-muted">{notifications.length ? `${notifications.length} recent` : "Your activity alerts"}</p></div>
+                      <div><div className="flex items-center gap-2"><h2 id="notification-title" className="text-sm font-bold text-text">Notifications</h2>{!notificationsEnabled && <span className="rounded-full border border-border bg-background/70 px-2 py-0.5 text-[10px] font-semibold text-muted">Paused</span>}</div><p className="mt-0.5 text-xs text-muted">{notifications.length ? `${notifications.length} recent` : "Your activity alerts"}</p></div>
                       <div className="flex shrink-0 items-center gap-2">
                         <button type="button" onClick={toggleNotifications} aria-label={notificationsEnabled ? "Pause notifications" : "Resume notifications"} aria-pressed={notificationsEnabled} className={`cursor-pointer rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${notificationsEnabled ? "border-border text-muted hover:border-danger/40 hover:bg-danger/10 hover:text-danger" : "border-accent/30 bg-accent/10 text-accent hover:bg-accent/15"}`}>{notificationsEnabled ? "Turn off" : "Turn on"}</button>
                         {notificationsEnabled && notifications.some((item) => !item.readAt) && <button type="button" onClick={() => setNotifications(markAllNotificationsRead())} className="cursor-pointer text-[11px] font-semibold text-accent transition hover:text-primary">Mark all read</button>}

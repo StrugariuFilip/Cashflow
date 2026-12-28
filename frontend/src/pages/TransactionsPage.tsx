@@ -590,12 +590,9 @@ export default function TransactionsPage() {
 
   return (
     <PageLayout>
-        <div className="transaction-heading flex min-w-0 flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:gap-5 sm:p-8">
+        <div className="flex min-w-0 flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:gap-5 sm:p-8">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
-            Account activity
-          </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-text sm:text-4xl">
+          <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">
             Transactions
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted">
@@ -615,7 +612,7 @@ export default function TransactionsPage() {
             <button
               type="button"
               onClick={openCreateForm}
-              className="transaction-add-button group/add flex cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
+              className="group/add flex cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
             >
               <span className="flex size-6 items-center justify-center rounded-lg bg-background/15 transition-transform duration-200 group-hover/add:rotate-90" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
               Add transaction
@@ -645,12 +642,12 @@ export default function TransactionsPage() {
         <OverviewCard
           label="Income"
           value={summary ? formatAmount(Number(summary.total_income)) : "—"}
-          accent="text-accent"
+          accent="text-cashflow-income"
         />
         <OverviewCard
           label="Expenses"
           value={summary ? formatAmount(Number(summary.total_expenses)) : "—"}
-          accent="text-primary"
+          accent="text-cashflow-expense"
         />
       </section>
 
@@ -669,10 +666,7 @@ export default function TransactionsPage() {
           >
           <div className="flex items-start justify-between gap-3 sm:col-span-2">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-                {editingTransaction ? "Editing" : "Adding"}
-              </p>
-              <h2 id="transaction-form-title" className="mt-1 text-2xl font-bold tracking-tight text-text">
+              <h2 id="transaction-form-title" className="text-2xl font-bold tracking-tight text-text">
                 {editingTransaction ? "Edit transaction" : "New transaction"}
               </h2>
               <p className="mt-1 text-sm text-muted">
@@ -740,8 +734,8 @@ export default function TransactionsPage() {
                 onClick={() => chooseType("expense")}
                   className={`cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold transition ${
                   type === "expense"
-                    ? "bg-primary text-background shadow-md shadow-primary/20"
-                    : "text-muted hover:bg-primary/10 hover:text-text"
+                    ? "bg-cashflow-expense text-background"
+                    : "text-muted hover:bg-background hover:text-text"
                 }`}
               >
                 Expense
@@ -752,8 +746,8 @@ export default function TransactionsPage() {
                 onClick={() => chooseType("income")}
                   className={`cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold transition ${
                   type === "income"
-                    ? "bg-accent text-background shadow-md shadow-accent/20"
-                    : "text-muted hover:bg-accent/10 hover:text-text"
+                    ? "bg-cashflow-income text-background"
+                    : "text-muted hover:bg-background hover:text-text"
                 }`}
               >
                 Income
@@ -1114,15 +1108,15 @@ export default function TransactionsPage() {
           {!loadingList && !listError && transactions.map((transaction) => (
             <article
               key={transaction.id}
-              className="transaction-row group/row relative flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 transition duration-200 hover:border-accent/40 hover:shadow-md sm:flex-row sm:items-center sm:justify-between sm:p-5"
+              className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
             >
               <div className="flex min-w-0 items-start gap-4">
                 <span
                   aria-hidden="true"
                   className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl border ${
                     transaction.type === "income"
-                      ? "border-accent/20 bg-accent/10 text-accent"
-                      : "border-primary/20 bg-primary/10 text-primary"
+                      ? "border-current/20 bg-current/10 text-cashflow-income"
+                      : "border-current/20 bg-current/10 text-cashflow-expense"
                   }`}
                 >
                   <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -1156,11 +1150,11 @@ export default function TransactionsPage() {
                 <div
                   className={`mr-auto flex items-baseline gap-2 sm:mr-2 sm:block sm:text-right ${
                     transaction.type === "income"
-                      ? "text-accent"
-                      : "text-primary"
+                      ? "text-cashflow-income"
+                      : "text-cashflow-expense"
                   }`}
                 >
-                  <span className="text-[10px] font-bold uppercase tracking-[0.12em] sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
+                  <span className="text-xs font-semibold sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
                   <span className="text-base font-bold text-text">
                     {transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}
                   </span>
@@ -1220,8 +1214,7 @@ export default function TransactionsPage() {
           <section role="dialog" aria-modal="true" aria-labelledby="csv-import-title" className="my-auto flex max-h-[calc(100dvh-1.5rem)] w-full max-w-5xl flex-col overflow-hidden rounded-[26px] border border-border bg-surface shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
             <div className="flex items-start justify-between gap-4 border-b border-border/70 p-5 sm:p-6">
               <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent">Bring your history with you</p>
-                <h2 id="csv-import-title" className="mt-1 text-xl font-bold text-text sm:text-2xl">Import transactions</h2>
+                <h2 id="csv-import-title" className="text-xl font-bold text-text sm:text-2xl">Import transactions</h2>
                 <p className="mt-1 text-sm leading-5 text-muted">Upload a CSV, review the rows, then import the valid transactions.</p>
               </div>
               <button type="button" disabled={csvImporting} onClick={() => setShowImport(false)} aria-label="Close CSV import" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:opacity-50">×</button>
@@ -1254,13 +1247,13 @@ export default function TransactionsPage() {
                   <div className="overflow-hidden rounded-2xl border border-border/70">
                     <div className="themed-scrollbar max-h-[min(42vh,26rem)] overflow-auto">
                       <table className="w-full min-w-[900px] border-collapse text-left text-xs">
-                        <thead className="sticky top-0 z-10 bg-background text-[10px] uppercase tracking-wide text-muted">
+                        <thead className="sticky top-0 z-10 bg-background text-xs text-muted">
                           <tr><th className="px-3 py-3 font-bold">Line</th><th className="px-3 py-3 font-bold">Type</th><th className="px-3 py-3 font-bold">Amount</th><th className="px-3 py-3 font-bold">Category</th><th className="px-3 py-3 font-bold">Date</th><th className="px-3 py-3 font-bold">Description</th><th className="px-3 py-3 font-bold">Validation</th></tr>
                         </thead>
                         <tbody className="divide-y divide-border/60">
                           {csvPreview.rows.map((row) => <tr key={row.line} className={row.errors.length ? "bg-danger/5" : "hover:bg-background/45"}>
                             <td className="px-3 py-3 tabular-nums text-muted">{row.line}</td>
-                            <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold uppercase ${row.transaction?.type === "income" ? "bg-accent/10 text-accent" : row.transaction?.type === "expense" ? "bg-primary/10 text-primary" : "bg-danger/10 text-danger"}`}>{row.transaction?.type ?? (row.values.type || "—")}</span></td>
+                            <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[11px] font-semibold capitalize ${row.transaction?.type === "income" ? "bg-current/10 text-cashflow-income" : row.transaction?.type === "expense" ? "bg-current/10 text-cashflow-expense" : "bg-danger/10 text-danger"}`}>{row.transaction?.type ?? (row.values.type || "—")}</span></td>
                             <td className="px-3 py-3 font-semibold tabular-nums text-text">{row.transaction ? formatAmount(Number(row.transaction.amount)) : row.values.amount || "—"}</td>
                             <td className="max-w-52 truncate px-3 py-3 text-text">{row.values.category || "—"}</td>
                             <td className="whitespace-nowrap px-3 py-3 text-muted">{row.transaction?.transaction_date ?? (row.values.date || "—")}</td>
@@ -1300,10 +1293,7 @@ export default function TransactionsPage() {
             aria-labelledby="delete-title"
             className="w-full max-w-md rounded-2xl border border-border bg-surface p-6 shadow-2xl"
           >
-            <p className="text-sm font-semibold uppercase tracking-wider text-danger">
-              Confirmation
-            </p>
-            <h2 id="delete-title" className="mt-2 text-xl font-bold text-text">
+            <h2 id="delete-title" className="text-xl font-bold text-text">
               Delete this transaction?
             </h2>
             <p className="mt-2 text-sm text-muted">
@@ -1339,8 +1329,7 @@ export default function TransactionsPage() {
         <div role="presentation" className="fixed inset-0 z-[230] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
           <section role="alertdialog" aria-modal="true" aria-labelledby="budget-confirm-title" className="w-full max-w-md rounded-[26px] border border-danger/35 bg-surface p-6 shadow-2xl shadow-danger/10">
             <span className="flex size-12 items-center justify-center rounded-2xl border border-danger/25 bg-danger/10 text-danger"><LimitIcon /></span>
-            <p className="mt-5 text-[10px] font-bold uppercase tracking-[0.18em] text-danger">Monthly limit warning</p>
-            <h2 id="budget-confirm-title" className="mt-2 text-xl font-bold text-text">This exceeds your limit. Continue?</h2>
+            <h2 id="budget-confirm-title" className="mt-5 text-xl font-bold text-text">This exceeds your limit. Continue?</h2>
             <p className="mt-2 text-sm leading-6 text-muted">This expense would bring {checkedBudget.category} spending{checkedBudget.is_shared ? ` in ${checkedBudget.group_name ?? "your shared group"}` : ""} to <strong className="text-text">{formatAmount(projectedSpend)}</strong>, which is <strong className="text-danger">{formatAmount(budgetExceededBy)} over</strong> {checkedBudget.is_shared ? "the group’s" : "your"} {formatAmount(Number(checkedBudget.monthly_limit))} monthly limit.</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" disabled={saving} onClick={() => setShowBudgetConfirm(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-60">Review expense</button>
@@ -1372,7 +1361,7 @@ function OverviewCard({
 
 function ImportCountCard({ label, value, tone }: { label: string; value: string; tone: "neutral" | "good" | "warning" }) {
   const toneClass = tone === "good" ? "text-accent" : tone === "warning" ? "text-primary" : "text-text";
-  return <div className="rounded-xl border border-border/70 bg-background/55 px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted">{label}</p><p className={`mt-1 text-xl font-bold tabular-nums ${toneClass}`}>{value}</p></div>;
+  return <div className="rounded-xl border border-border/70 bg-background/55 px-4 py-3"><p className="text-xs text-muted">{label}</p><p className={`mt-1 text-xl font-bold tabular-nums ${toneClass}`}>{value}</p></div>;
 }
 
 function UploadIcon() {

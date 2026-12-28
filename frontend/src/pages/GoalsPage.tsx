@@ -327,8 +327,7 @@ export default function GoalsPage() {
     <PageLayout>
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border/70 bg-surface p-4 shadow-sm sm:p-6">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">Plan with purpose</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-text sm:text-4xl">Goals & Budgets</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">Goals & Budgets</h1>
           <p className="mt-2 text-sm leading-6 text-muted">Build savings habits and keep monthly spending on track.</p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -345,8 +344,7 @@ export default function GoalsPage() {
           <section>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-accent">Keep moving forward</p>
-                <h2 className="mt-1 text-xl font-bold text-text">Savings goals</h2>
+                <h2 className="text-xl font-bold text-text">Savings goals</h2>
                 <p className="mt-1 text-sm text-muted">Track a target and add progress when you set money aside.</p>
               </div>
               {goals.length > 0 && <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">{goals.length} {goals.length === 1 ? "goal" : "goals"}</span>}
@@ -362,9 +360,7 @@ export default function GoalsPage() {
                   const daysRemaining = goal.target_date ? getDaysUntilDate(goal.target_date, clock) : null;
                   const remindersEnabled = goalReminderSettings[String(goal.id)] !== false;
                   return (
-                    <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-gradient-to-br from-accent/15 via-surface to-chart-3/10 shadow-accent/10" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
-                      {complete && <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-accent via-chart-3 to-primary" />}
-                      <div aria-hidden="true" className={`pointer-events-none absolute -right-12 -top-16 size-48 rounded-full blur-3xl transition ${complete ? "bg-chart-3/15 group-hover:bg-chart-3/25" : "bg-accent/10 group-hover:bg-accent/15"}`} />
+                    <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-surface" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
                       <div className="relative">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
@@ -374,7 +370,7 @@ export default function GoalsPage() {
                               <p className="mt-1 text-xs text-muted">{goal.target_date ? `Target date · ${formatDate(goal.target_date)}` : "No target date"}</p>
                             </div>
                           </div>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${complete ? "border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
+                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
                         </div>
 
                         <div className="mt-6 flex items-end justify-between gap-3">
@@ -510,8 +506,7 @@ export default function GoalsPage() {
           <section className="border-t border-border/70 pt-8">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-chart-3">Every step counts</p>
-                <h2 className="mt-1 text-xl font-bold text-text">Savings activity</h2>
+                <h2 className="text-xl font-bold text-text">Savings activity</h2>
                 <p className="mt-1 text-sm text-muted">A history of every contribution across your goals.</p>
               </div>
               <span className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-muted">{goals.reduce((total, goal) => total + goal.contributions.length, 0)} entries</span>
@@ -535,8 +530,7 @@ export default function GoalsPage() {
           <section className="border-t border-border/70 pt-8">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-primary">Spend with intention</p>
-                <h2 className="mt-1 text-xl font-bold text-text">Monthly category limits</h2>
+                <h2 className="text-xl font-bold text-text">Monthly category limits</h2>
                 <p className="mt-1 text-sm text-muted">Spending is calculated from your expense transactions for {monthLabel}.</p>
               </div>
               {budgets.length > 0 && <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">Resets next month</span>}
@@ -553,10 +547,10 @@ export default function GoalsPage() {
                   const close = percent >= 80;
                   const tone = over ? "text-danger" : close ? "text-primary" : "text-accent";
                   return (
-                    <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/5 sm:p-6">
+                    <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg sm:p-6">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-[10px] font-bold uppercase tracking-[0.17em] text-muted">{budget.is_shared ? "Group limit" : `${budget.month} budget`}</p>
+                          <p className="text-xs text-muted">{budget.is_shared ? "Group limit" : `${budget.month} budget`}</p>
                           <h3 className="mt-1 text-lg font-bold text-text">{budget.category}</h3>
                           {budget.is_shared && <><p className="mt-1 text-xs font-medium text-accent">{budget.group_name} · created by {budget.created_by}</p><p className="mt-1 text-[11px] leading-5 text-muted">Members: {budget.member_names?.join(", ")}</p></>}
                         </div>

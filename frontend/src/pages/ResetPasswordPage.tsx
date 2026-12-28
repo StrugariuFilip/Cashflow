@@ -65,8 +65,6 @@ export default function ResetPasswordPage() {
 
   return (
     <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-text">
-      <div aria-hidden="true" className="pointer-events-none absolute -left-40 -top-40 size-[30rem] rounded-full bg-accent/10 blur-3xl" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-primary/10 blur-3xl" />
 
       <section className="relative w-full max-w-md">
         <form onSubmit={submit} className="rounded-[2rem] border border-border/70 bg-surface/95 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">

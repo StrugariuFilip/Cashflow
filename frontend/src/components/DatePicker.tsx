@@ -129,7 +129,7 @@ export default function DatePicker({
             </button>
           </div>
 
-          <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wide text-muted">
+          <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-muted">
             {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
               <span key={`${day}-${index}`} className="py-1">{day}</span>
             ))}

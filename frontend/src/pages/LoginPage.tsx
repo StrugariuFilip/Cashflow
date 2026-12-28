@@ -218,25 +218,13 @@ export default function LoginPage() {
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-background text-text">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-40 -top-40 size-[30rem] rounded-full bg-accent/10 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-48 -right-32 size-[34rem] rounded-full bg-primary/10 blur-3xl"
-      />
 
       <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-12 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <aside className="hidden lg:block">
-          <div className="mb-8 inline-flex items-center gap-3 rounded-full border border-border/70 bg-surface/70 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-muted">
-            <span className="size-2 rounded-full bg-accent shadow-[0_0_14px_var(--color-accent)]" />
-            Personal finance, made clearer
-          </div>
           <h1 className="max-w-xl text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">
             Your money,
             <br />
-            <span className="bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+            <span className="text-accent">
               in perspective.
             </span>
           </h1>

@@ -224,8 +224,7 @@ export default function ProfilePage() {
   return (
     <PageLayout>
       <header className="mb-6">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Your account</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-text">Profile</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-text">Profile</h1>
         <p className="mt-1.5 text-sm text-muted">Manage your personal details and profile photo.</p>
       </header>
       {loading && <PageState kind="loading" title="Loading your profile" message="Fetching your account details…" />}
@@ -279,8 +278,7 @@ export default function ProfilePage() {
                 {hasLegendFrame && <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#ffd27a]/80 shadow-[0_0_24px_rgba(245,197,107,0.55),inset_0_0_12px_rgba(183,138,250,0.45)]" aria-hidden="true" />}
               </div>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">CashFlow profile</p>
-                <h2 className="mt-1 truncate text-2xl font-bold tracking-tight text-text">{loading ? "Loading…" : fullName || "Your account"}</h2>
+                <h2 className="truncate text-2xl font-bold tracking-tight text-text">{loading ? "Loading…" : fullName || "Your account"}</h2>
                 <p className="mt-1 truncate text-sm text-muted">{profile?.email ?? "Personal CashFlow account"}</p>
                 {showRewardsTag && <Link to="/rewards" className="mt-3 inline-flex max-w-full items-center gap-2 rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent transition hover:border-accent/50 hover:bg-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
                   <span className="size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />
@@ -349,8 +347,7 @@ export default function ProfilePage() {
         <section className="profile-details-card min-w-0 rounded-[26px] border border-border/70 bg-surface p-4 shadow-lg shadow-black/10 sm:p-7">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">Account information</p>
-                <h3 className="mt-1 text-xl font-bold text-text">Personal details</h3>
+                <h3 className="text-xl font-bold text-text">Personal details</h3>
                 <p className="mt-1 text-sm text-muted">Update the name shown across your account.</p>
               </div>
               {!editingDetails && (
@@ -428,7 +425,7 @@ export default function ProfilePage() {
 function ProfileField({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-2xl border border-border/70 bg-background/50 p-4 transition hover:border-accent/25">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">{label}</p>
+      <p className="text-xs text-muted">{label}</p>
       <p className="mt-2 truncate text-sm font-semibold text-text">{value}</p>
     </div>
   );

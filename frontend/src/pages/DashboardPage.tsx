@@ -553,7 +553,7 @@ export default function DashboardPage() {
                         <p className="text-sm font-bold text-text">{new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(calendarMonth)}</p>
                         <button type="button" aria-label="Next calendar month" onClick={() => setCalendarMonth((date) => new Date(date.getFullYear(), date.getMonth() + 1, 1))} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-border text-muted transition hover:border-accent/60 hover:bg-accent/10 hover:text-accent">›</button>
                       </div>
-                      <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-bold uppercase tracking-wide text-muted">
+                      <div className="mb-2 grid grid-cols-7 text-center text-[10px] font-semibold text-muted">
                         {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => <span key={`${day}-${index}`} className="py-1">{day}</span>)}
                       </div>
                       <div className="grid grid-cols-7 gap-1">
@@ -579,7 +579,7 @@ export default function DashboardPage() {
               <article className="dashboard-visual-card rounded-2xl border border-border bg-surface p-5 sm:p-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Your balance</p>
+                    <p className="text-sm text-muted">Your balance</p>
                     <p className={`mt-2 text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl ${Number(summary.balance) < 0 ? "text-danger" : "text-text"}`}>{formatAmount(Number(summary.balance))}</p>
                     <p className="mt-1 text-sm text-muted">Income and expenses · {periodLabel}</p>
                   </div>
@@ -601,14 +601,10 @@ export default function DashboardPage() {
                 </div>
                 <div className="mt-3 overflow-x-auto pb-1">
                   <svg viewBox="0 0 620 270" role="img" aria-label={`Income and expenses for ${periodLabel}`} className="h-[250px] min-w-[560px] w-full overflow-visible">
-                    <defs>
-                      <linearGradient id="income-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-income)" stopOpacity="0.16" /><stop offset="100%" stopColor="var(--color-income)" stopOpacity="0" /></linearGradient>
-                      <linearGradient id="expense-area-gradient" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-expense)" stopOpacity="0.12" /><stop offset="100%" stopColor="var(--color-expense)" stopOpacity="0" /></linearGradient>
-                    </defs>
                     {[42, 86, 130, 175, 220].map((y, index) => <g key={y}><line x1="42" x2="596" y1={y} y2={y} stroke="var(--color-border)" strokeOpacity=".62" strokeDasharray="3 5" /><text x="4" y={y + 4} fill="var(--color-muted)" fontSize="10">{formatAmount(chartScaleMax / 4 * (4 - index))}</text></g>)}
                     {!hasOverviewData && <text x="320" y="132" textAnchor="middle" fill="var(--color-muted)" fontSize="13">No transaction data for {periodLabel}</text>}
-                    <path d={chartAreaPath("income")} fill="url(#income-area-gradient)" />
-                    <path d={chartAreaPath("expenses")} fill="url(#expense-area-gradient)" />
+                    <path d={chartAreaPath("income")} fill="var(--color-income)" fillOpacity="0.07" />
+                    <path d={chartAreaPath("expenses")} fill="var(--color-expense)" fillOpacity="0.05" />
                     <path className="dashboard-chart-line dashboard-chart-line-income" d={chartPath("income")} fill="none" stroke="var(--color-income)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                     <path className="dashboard-chart-line dashboard-chart-line-expense" d={chartPath("expenses")} fill="none" stroke="var(--color-expense)" strokeDasharray="7 5" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
                     {chartReport.map((point, index) => {
@@ -639,7 +635,7 @@ export default function DashboardPage() {
                 </div>
                 {transactions.length === 0 ? <PageState kind="empty" title="No recent transactions" message="Add a transaction and it will appear in your activity feed." compact className="mt-4" /> : <div className="mt-4 grid gap-2">{[...transactions].sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id).slice(0, 8).map((transaction) => {
                   const tone = transaction.type === "income" ? "var(--color-income)" : "var(--color-expense)";
-                  return <article key={transaction.id} className="transaction-row flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/30 px-3 py-3 transition-colors hover:bg-background/65 sm:px-4">
+                  return <article key={transaction.id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/70 bg-background/30 px-3 py-3 transition-colors hover:bg-background/65 sm:px-4">
                     <div className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg border text-sm font-semibold" style={{ color: tone, borderColor: `color-mix(in srgb, ${tone} 24%, transparent)`, backgroundColor: `color-mix(in srgb, ${tone} 10%, transparent)` }}>{transaction.type === "income" ? "+" : "−"}</span><div className="min-w-0"><p className="truncate text-sm font-semibold text-text">{transaction.description || transaction.category}</p><div className="mt-1 flex flex-wrap items-center gap-2 text-xs"><span className="rounded-full border px-2 py-0.5 font-medium" style={getCategoryChipStyle(transaction.category)}>{formatCategory(transaction.category)}</span><time className="text-muted" dateTime={transaction.transaction_date}>{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(`${transaction.transaction_date}T12:00:00`))}</time></div></div></div>
                     <span className="shrink-0 text-right text-sm font-semibold tabular-nums" style={{ color: tone }}>{transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}</span>
                   </article>;

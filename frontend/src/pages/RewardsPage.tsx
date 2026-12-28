@@ -505,8 +505,7 @@ export default function RewardsPage() {
           <div className="dashboard-grid pointer-events-none absolute inset-0 opacity-20" aria-hidden="true" />
           <div className="dashboard-aura dashboard-aura-primary pointer-events-none absolute -right-20 -top-24 size-64 rounded-full" aria-hidden="true" />
           <div className="relative z-10 min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">CashFlow habits</p>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-text sm:text-4xl">Progress & rewards</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">Progress & rewards</h1>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Build steady financial habits, track your consistency, and use points to personalize your profile.</p>
             {equippedTheme && <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-background/45 px-3 py-1.5 text-xs font-medium text-accent"><span className="size-1.5 rounded-full bg-accent" />{equippedTheme.name} is active across CashFlow</span>}
           </div>
@@ -667,8 +666,7 @@ export default function RewardsPage() {
         <section>
           <div className="flex flex-wrap items-end justify-between gap-4 rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-6">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Your collection</p>
-              <h2 className="mt-2 text-xl font-semibold text-text">Reward shelf</h2>
+              <h2 className="text-xl font-semibold text-text">Reward shelf</h2>
               <p className="mt-1 text-sm leading-5 text-muted">Unlock profile details and workspace accents with points you earn.</p>
             </div>
             <div className="w-full max-w-xs rounded-2xl border border-border/70 bg-background/55 px-4 py-3 sm:w-64">
@@ -712,7 +710,7 @@ export default function RewardsPage() {
                     <div className="relative mt-5 flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-black/25 px-3.5 py-3">
                       {reward.type === "Title" ? (
                         <>
-                          <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#cbb9e6]/70">Preview</span>
+                          <span className="text-[10px] font-semibold text-[#cbb9e6]/70">Preview</span>
                           <TitleBadge titleId={LEVEL_TEN_TITLE_ID} />
                         </>
                       ) : (
@@ -723,7 +721,7 @@ export default function RewardsPage() {
                       )}
                     </div>
                     <div className="relative mt-5 flex items-center justify-between gap-3 border-t border-white/10 pt-4">
-                      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#f5c56b]">Free · Level {MAX_LEVEL} reward</span>
+                      <span className="text-xs font-semibold text-[#f5c56b]">Free · Level {MAX_LEVEL} reward</span>
                       <button type="button" onClick={() => redeemOrEquip(reward)} disabled={!isUnlocked && legendBlocked} className="legend-card-button inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition disabled:cursor-default disabled:opacity-70">
                         <span className={isUnlocked ? "reward-action-check" : "reward-lock-icon"}>{isUnlocked ? <CheckIcon /> : <LockIcon />}</span>
                         {isEquipped ? "Unequip" : isUnlocked ? "Equip" : `Reach Level ${reward.requiredLevel}`}
@@ -764,7 +762,7 @@ export default function RewardsPage() {
         </footer>
         <section className="rounded-[24px] border border-border/80 bg-surface p-5 shadow-sm sm:p-7">
           <div className="flex items-end justify-between gap-4">
-            <div><p className="text-xs font-semibold uppercase tracking-[0.16em] text-accent">Community</p><h2 className="mt-1 text-xl font-semibold text-text">XP leaderboard</h2><p className="mt-1 text-sm text-muted">Add people to your circle and see their equipped CashFlow style.</p></div>
+            <div><h2 className="text-xl font-semibold text-text">XP leaderboard</h2><p className="mt-1 text-sm text-muted">Add people to your circle and see their equipped CashFlow style.</p></div>
             <span className="rounded-full border border-accent/25 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">Top {Math.min(leaderboard.length, 50)}</span>
           </div>
           {leaderboardLoading ? <p className="mt-5 text-sm text-muted">Loading the leaderboard…</p> : leaderboardError ? <p role="alert" className="mt-5 rounded-2xl border border-danger/30 bg-danger/5 p-5 text-sm text-danger">{leaderboardError}</p> : leaderboard.length === 0 ? <p className="mt-5 rounded-2xl border border-dashed border-border p-5 text-sm text-muted">No one has earned shared XP yet. Complete a transaction quest, savings goal, or monthly limit to appear here.</p> : <ol className="mt-5 divide-y divide-border/70">
