@@ -214,3 +214,15 @@ export function previewTransactionsCsv(source: string): CsvPreview {
 
   return { rows };
 }
+
+function getTransactionKey({ type, amount, category, description, transaction_date }: CsvTransaction) {
+  // The app's own CSV export puts an apostrophe before text that a spreadsheet would run as a formula.
+  const text = (value: string | null) => (value ?? "").trim().replace(/^'(?=\s*[=+\-@])/, "").toLowerCase();
+  return JSON.stringify([type, Number(amount).toFixed(2), text(category), text(description), transaction_date]);
+}
+
+/** Line numbers of the valid rows that match a transaction already in the account. */
+export function findDuplicateLines(rows: CsvPreviewRow[], existing: CsvTransaction[]) {
+  const existingKeys = new Set(existing.map(getTransactionKey));
+  return new Set(rows.filter((row) => row.transaction && existingKeys.has(getTransactionKey(row.transaction))).map((row) => row.line));
+}

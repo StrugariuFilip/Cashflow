@@ -272,9 +272,6 @@ export function applyEquippedRewardTheme() {
 
   if (!getToken()) return;
 
-  // Reward palettes are dark-only. In light mode the standard light palette stays in control.
-  if (document.documentElement.dataset.mode === "light") return;
-
   const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   if (!equippedThemeId || !unlockedRewardIds.includes(equippedThemeId)) return;
   if (equippedThemeId === GOLD_BLACK_THEME_ID) {

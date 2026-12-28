@@ -488,42 +488,15 @@ export default function RewardsPage() {
   }
 
   return (
-    <PageLayout>
+    <PageLayout
+      title="Progress & rewards"
+      actions={<>
+        {equippedTheme && <span className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-surface px-3 py-2 text-xs font-medium text-accent"><span className="size-1.5 rounded-full bg-accent" />{equippedTheme.name} is active across CashFlow</span>}
+        <p className="flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-1.5 text-xs text-muted">Points available <span className="text-lg font-semibold tabular-nums text-text"><span className="points-value">{progress.points.toLocaleString("en-US")}</span> <span className="text-sm font-medium text-muted">pts</span></span></p>
+        {import.meta.env.DEV && <button type="button" onClick={addTestXp} className="cursor-pointer rounded-xl border border-border bg-background/45 px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:bg-background hover:text-text">+100 XP test</button>}
+      </>}
+    >
       <div className="space-y-8 pb-10">
-        <header
-          className="dashboard-hero relative isolate flex flex-wrap items-end justify-between gap-x-8 gap-y-5 overflow-hidden rounded-[28px] border border-border/70 p-5 shadow-sm sm:p-7"
-          onPointerMove={(event) => {
-            const bounds = event.currentTarget.getBoundingClientRect();
-            event.currentTarget.style.setProperty("--pointer-x", `${((event.clientX - bounds.left) / bounds.width) * 100}%`);
-            event.currentTarget.style.setProperty("--pointer-y", `${((event.clientY - bounds.top) / bounds.height) * 100}%`);
-          }}
-          onPointerLeave={(event) => {
-            event.currentTarget.style.setProperty("--pointer-x", "76%");
-            event.currentTarget.style.setProperty("--pointer-y", "45%");
-          }}
-        >
-          <div className="dashboard-grid pointer-events-none absolute inset-0 opacity-20" aria-hidden="true" />
-          <div className="dashboard-aura dashboard-aura-primary pointer-events-none absolute -right-20 -top-24 size-64 rounded-full" aria-hidden="true" />
-          <div className="relative z-10 min-w-0 flex-1">
-            <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">Progress & rewards</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Build steady financial habits, track your consistency, and use points to personalize your profile.</p>
-            {equippedTheme && <span className="mt-4 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-background/45 px-3 py-1.5 text-xs font-medium text-accent"><span className="size-1.5 rounded-full bg-accent" />{equippedTheme.name} is active across CashFlow</span>}
-          </div>
-          <div className="relative z-10 flex w-full flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-4 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
-            <div className="flex items-center gap-3 rounded-2xl border border-border/70 bg-background/45 px-4 py-3 backdrop-blur-sm">
-              <LevelRing info={levelInfo} />
-              <div>
-                <p className="text-xs text-muted">Points available</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">
-                  <span className="points-value">{progress.points.toLocaleString("en-US")}</span>{" "}
-                  <span className="text-sm font-medium text-muted">pts</span>
-                </p>
-              </div>
-            </div>
-            <button type="button" onClick={addTestXp} className="cursor-pointer rounded-xl border border-border bg-background/45 px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:bg-background hover:text-text">+100 XP test</button>
-          </div>
-        </header>
-
         {notice && <p role="status" aria-live="polite" className="text-sm text-accent">{notice}</p>}
 
         <section className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
@@ -626,7 +599,7 @@ export default function RewardsPage() {
                 return (
                   <div key={day.key} className="flex min-w-0 flex-col items-center gap-2">
                     <span className={`text-xs ${day.isToday ? "font-semibold text-text" : "text-muted"}`}>{day.label}</span>
-                    <span className={`flex size-9 items-center justify-center rounded-lg border text-sm tabular-nums ${active ? "border-accent/50 bg-accent/10 text-accent" : day.isToday ? "border-dashed border-accent/40 text-muted" : "border-border/70 bg-background text-muted/80"}`}>
+                    <span className={`flex size-9 items-center justify-center rounded-lg border text-sm tabular-nums ${active ? "accent-mark border-accent/50 bg-accent/10 text-accent" : day.isToday ? "border-dashed border-accent/40 text-muted" : "border-border/70 bg-background text-muted/80"}`}>
                       {active ? <CheckIcon /> : day.date}
                     </span>
                   </div>
@@ -652,7 +625,7 @@ export default function RewardsPage() {
             </div>
             <p className="mt-2 max-w-sm text-sm leading-6 text-muted">Log a check-in on five different days this week. Progress starts fresh every Monday.</p>
             <div className="mt-7 flex gap-2" aria-label={`${Math.min(5, weekCount)} of 5 challenge days completed`}>
-              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`h-2 flex-1 rounded-sm ${index < weekCount ? "bg-accent" : "bg-background"}`} />)}
+              {Array.from({ length: 5 }, (_, index) => <span key={index} className={`h-2 flex-1 rounded-sm ${index < weekCount ? "accent-mark bg-accent" : "bg-background"}`} />)}
             </div>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
               {challengeClaimed ? <QuestComplete tone="accent">Reward collected this week</QuestComplete> : <p className="text-sm text-muted">{challengeComplete ? "Challenge complete" : `${5 - weekCount} more ${5 - weekCount === 1 ? "day" : "days"} to go`}</p>}
@@ -814,7 +787,7 @@ function LevelRing({ info }: { info: LevelInfo }) {
     <div className={`level-ring relative flex size-[76px] shrink-0 items-center justify-center ${info.isMaxLevel ? "level-ring-max" : ""}`} role="img" aria-label={`Level ${info.level}, ${info.xpIntoLevel} of ${info.xpForLevel} XP to next level`}>
       <svg viewBox="0 0 88 88" className="absolute inset-0 size-full -rotate-90">
         <circle cx="44" cy="44" r="37" fill="none" stroke="var(--color-border)" strokeWidth="5" />
-        <circle cx="44" cy="44" r="37" fill="none" stroke="var(--color-accent)" strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} className="transition-[stroke-dashoffset] duration-700" />
+        <circle cx="44" cy="44" r="37" fill="none" stroke="var(--color-accent)" strokeWidth="5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} className="accent-mark transition-[stroke-dashoffset] duration-700" />
       </svg>
       <span className="level-ring-number relative text-xl font-semibold tabular-nums">{String(info.level).padStart(2, "0")}</span>
     </div>

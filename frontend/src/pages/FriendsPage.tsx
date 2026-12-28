@@ -439,18 +439,15 @@ export default function FriendsPage() {
   const activeOverLimit = activeGroup ? activeGroup.group_type === "spending" && Number(groupDetailTotal) > Number(activeGroup.target_amount) : false;
 
   return (
-    <PageLayout>
+    <PageLayout
+      title="Friends & groups"
+      actions={<>
+        <HeaderStat label="Friends" value={friends.length} icon={<UsersIcon />} />
+        <HeaderStat label="Groups" value={groups.length} icon={<GroupsIcon />} />
+        <HeaderStat label="Saved together" value={amount(totalSharedSaved)} icon={<SparkIcon />} />
+      </>}
+    >
       <div className="social-community space-y-5 pb-10">
-        <header>
-          <h1 className="text-3xl font-bold tracking-tight text-text">Friends &amp; groups</h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">Connect with people you trust, then plan a shared savings goal or monthly spending limit together.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <HeaderStat label="Friends" value={friends.length} icon={<UsersIcon />} />
-            <HeaderStat label="Groups" value={groups.length} icon={<GroupsIcon />} />
-            <HeaderStat label="Saved together" value={amount(totalSharedSaved)} icon={<SparkIcon />} />
-          </div>
-        </header>
-
         {loadError && <PageState kind="error" title="Friends are unavailable" message={loadError} />}
         {loading && <PageState kind="loading" title="Loading your community" message="Getting your friends, requests, and shared groups." />}
 
@@ -870,7 +867,7 @@ function LevelMeter({ xp }: { xp: number }) {
       <span className="relative flex size-11 shrink-0 items-center justify-center" role="img" aria-label={`Level ${info.level} of ${MAX_LEVEL}`}>
         <svg viewBox="0 0 44 44" className="absolute inset-0 size-full -rotate-90" aria-hidden="true">
           <circle cx="22" cy="22" r={radius} fill="none" stroke="var(--color-border)" strokeWidth="3.5" />
-          <circle cx="22" cy="22" r={radius} fill="none" stroke="var(--color-accent)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} />
+          <circle className="accent-mark" cx="22" cy="22" r={radius} fill="none" stroke="var(--color-accent)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={circumference} strokeDashoffset={offset} />
         </svg>
         <span className="relative text-xs font-bold tabular-nums text-text">{String(info.level).padStart(2, "0")}</span>
       </span>
@@ -880,7 +877,7 @@ function LevelMeter({ xp }: { xp: number }) {
           <span className="shrink-0 tabular-nums text-muted">{info.isMaxLevel ? "Max level" : `${info.xpIntoLevel.toLocaleString("en-US")} / ${XP_PER_LEVEL.toLocaleString("en-US")} XP`}</span>
         </div>
         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface">
-          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${info.progressPercent}%` }} />
+          <div className="accent-mark h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${info.progressPercent}%` }} />
         </div>
         <p className="mt-1 text-[10px] text-muted">{info.isMaxLevel ? "CashFlow Legend reached" : `${info.xpToNextLevel.toLocaleString("en-US")} XP to level ${info.level + 1}`}</p>
       </div>

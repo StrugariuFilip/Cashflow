@@ -97,6 +97,8 @@
 
 html {
   scroll-behavior: smooth;
+  /* Short pages keep the scrollbar space, so the content does not shift between pages. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -210,28 +212,36 @@ a {
   touch-action: manipulation;
 }
 
-.dashboard-hero {
-  background: linear-gradient(160deg, var(--color-surface), color-mix(in srgb, var(--color-surface) 88%, black));
-}
-
-.dashboard-hero-action {
-  transition: background-color 160ms ease;
-}
-
 .brand-mark {
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 30%, transparent);
-  transition: transform 240ms cubic-bezier(.2,.8,.2,1), box-shadow 240ms ease, background-color 240ms ease;
+  transition: transform 240ms cubic-bezier(.2,.8,.2,1);
 }
 
-.cashflow-mark {
-  border: 1px solid color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent) 24%, var(--color-surface)), color-mix(in srgb, var(--color-primary) 16%, var(--color-background)));
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-text) 16%, transparent), 0 6px 22px color-mix(in srgb, var(--color-accent) 20%, transparent);
+/* Logo and name colors. The defaults are Electric plum; every other theme uses its own tokens. */
+:root {
+  --brand-ring: #ff8a2b;
+  --brand-arrow: #9a5cff;
+  --brand-flow: var(--brand-arrow);
+  --brand-ink: white;
+}
+:root[data-mode="light"] { --brand-arrow: #7827ff; --brand-ink: var(--color-text); }
+:root:is([data-theme="violet"], [data-theme="blue"], [data-theme="neon"]) { --brand-ring: var(--color-primary); --brand-arrow: var(--color-accent); }
+/* The dark Blue accent alone is too dim for the name on a dark background. */
+:root[data-theme="blue"]:not([data-mode="light"], [data-reward-theme]) { --brand-arrow: color-mix(in srgb, var(--color-accent) 80%, white); }
+:root[data-reward-theme="gold-black"] { --brand-ring: #e0486f; --brand-arrow: #ffc46b; --brand-flow: #ff6b8f; }
+:root[data-mode="light"][data-reward-theme="gold-black"] { --brand-ring: var(--color-accent); --brand-arrow: #8a5a00; --brand-flow: var(--color-accent); }
+
+.cashflow-mark-ring { stroke: var(--brand-ring); }
+.cashflow-mark-chart { stroke: var(--brand-arrow); }
+
+h1,
+.page-title,
+.cashflow-name {
+  font-family: "Fraunces", Georgia, serif;
+  font-weight: 600;
 }
 
-.cashflow-mark-node {
-  filter: drop-shadow(0 0 3px color-mix(in srgb, var(--color-text) 70%, transparent));
-}
+.cashflow-name { color: var(--brand-ink); letter-spacing: -0.01em; }
+.cashflow-name-flow { color: var(--brand-flow); }
 
 .startup-splash {
   position: fixed;
@@ -245,12 +255,8 @@ a {
   transition: opacity 300ms ease, visibility 300ms ease;
 }
 
-.startup-splash::before {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--color-accent) 17%, transparent), transparent 22rem);
-  content: "";
-}
+/* The primary color of dark Cherry Noir is purple, which the logo does not use. */
+:root[data-reward-theme="gold-black"]:not([data-mode="light"]) .startup-splash { --color-primary: var(--brand-ring); }
 
 .startup-splash.is-leaving {
   visibility: hidden;
@@ -269,57 +275,26 @@ a {
 
 .startup-logo-mark {
   position: relative;
-  overflow: hidden;
-  border-radius: 24px;
-  box-shadow: 0 0 0 9px color-mix(in srgb, var(--color-accent) 5%, transparent), 0 0 45px color-mix(in srgb, var(--color-accent) 22%, transparent);
-  animation: startup-mark-arrive 780ms cubic-bezier(.16,.88,.26,1) both, startup-mark-glow 1500ms 650ms ease-in-out infinite alternate;
-}
-
-.startup-logo-mark::after {
-  position: absolute;
-  inset: -30% auto -30% -60%;
-  width: 36%;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, white 34%, transparent), transparent);
-  content: "";
-  pointer-events: none;
-  transform: skewX(-24deg);
-  animation: startup-mark-sheen 850ms 700ms ease-out both;
+  animation: startup-mark-arrive 780ms cubic-bezier(.16,.88,.26,1) both;
 }
 
 .startup-logo-mark .cashflow-mark-ring {
-  stroke-dasharray: 78;
-  stroke-dashoffset: 78;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1.01;
   animation: startup-draw-ring 750ms 180ms cubic-bezier(.32,.75,.2,1) forwards;
 }
 
 .startup-logo-mark .cashflow-mark-chart {
-  stroke-dasharray: 62;
-  stroke-dashoffset: 62;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1.01;
   animation: startup-draw-chart 580ms 590ms cubic-bezier(.2,.8,.2,1) forwards;
-}
-
-.startup-logo-mark .cashflow-mark-node {
-  opacity: 0;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: startup-node-pop 260ms 1080ms cubic-bezier(.2,.9,.3,1.5) forwards;
 }
 
 .startup-wordmark {
   display: flex;
-  color: var(--color-text);
-  font-size: clamp(1.65rem, 5vw, 2rem);
-  font-weight: 800;
-  letter-spacing: -0.06em;
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
   line-height: 1;
   animation: startup-word-reveal 520ms 480ms cubic-bezier(.2,.8,.2,1) both;
-}
-
-.startup-wordmark-flow {
-  background: linear-gradient(100deg, var(--color-accent), var(--color-primary));
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--color-accent) 24%, transparent));
 }
 
 .startup-orbit {
@@ -338,7 +313,6 @@ a {
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--color-primary);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--color-primary) 75%, transparent);
   content: "";
 }
 
@@ -363,24 +337,14 @@ a {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes startup-mark-glow {
-  from { box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent) 4%, transparent), 0 0 26px color-mix(in srgb, var(--color-accent) 18%, transparent); }
-  to { box-shadow: 0 0 0 10px color-mix(in srgb, var(--color-primary) 6%, transparent), 0 0 48px color-mix(in srgb, var(--color-primary) 32%, transparent); }
-}
-
 @keyframes startup-mark-arrive {
   0% { opacity: 0; transform: scale(.72) rotate(-14deg); }
   72% { opacity: 1; transform: scale(1.08) rotate(3deg); }
   100% { transform: scale(1) rotate(0); }
 }
 
-@keyframes startup-mark-sheen {
-  to { left: 130%; }
-}
-
 @keyframes startup-draw-ring { to { stroke-dashoffset: 0; } }
 @keyframes startup-draw-chart { to { stroke-dashoffset: 0; } }
-@keyframes startup-node-pop { to { opacity: 1; transform: scale(1); } }
 @keyframes startup-word-reveal {
   from { opacity: 0; clip-path: inset(0 0 100%); transform: translateY(8px); }
   to { opacity: 1; clip-path: inset(0 0 0); transform: translateY(0); }
@@ -389,8 +353,10 @@ a {
 
 .group:has(.brand-mark):hover .brand-mark {
   transform: rotate(-8deg) scale(1.08);
-  background-color: color-mix(in srgb, var(--color-accent) 22%, var(--color-surface));
-  box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+:root:not([data-mode="light"]) .sidebar-shell {
+  background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface));
 }
 
 .sidebar-link {
@@ -427,30 +393,49 @@ a {
   transform: scale(1.12);
 }
 
-.dashboard-visual-card {
-  position: relative;
-  overflow: hidden;
-  transition: border-color 160ms ease;
+.dashboard-balance-card {
+  --hero-start: color-mix(in srgb, var(--color-accent) 42%, black);
+  --hero-end: color-mix(in srgb, var(--color-accent) 92%, black);
+  background: linear-gradient(165deg, var(--hero-start), var(--hero-end));
+  color: white;
 }
 
-.dashboard-visual-card:hover {
-  border-color: color-mix(in srgb, var(--color-text) 18%, var(--color-border));
+/* These dark palettes have a light accent; a darker gradient keeps the white text readable. */
+:root:is([data-theme="violet"], [data-theme="neon"], [data-reward-theme]):not([data-mode="light"]) .dashboard-balance-card {
+  --hero-start: color-mix(in srgb, var(--color-accent) 26%, black);
+  --hero-end: color-mix(in srgb, var(--color-accent) 54%, black);
 }
 
-.dashboard-chart-line {
-  stroke-dasharray: 1200;
-  stroke-dashoffset: 1200;
-  animation: dashboard-chart-reveal 1.35s cubic-bezier(.22,.7,.24,1) forwards;
+/* White is unreadable on the same light accents. */
+:root:is([data-theme="violet"], [data-theme="neon"], [data-reward-theme]):not([data-mode="light"]) .bg-accent.text-white {
+  color: var(--color-background);
 }
 
-.dashboard-chart-line-expense { animation-delay: 100ms; }
-
-.donut-center {
-  transition: border-color 180ms ease;
+.dashboard-flow-card {
+  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-surface));
+  color: var(--color-text);
 }
 
-.dashboard-visual-card:hover .donut-center {
-  border-color: color-mix(in srgb, var(--color-text) 20%, var(--color-border));
+:root[data-mode="light"] .dashboard-flow-card {
+  /* A stronger tint would push the income and expense figures below 4.5:1. */
+  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
+}
+
+.dashboard-card-label { opacity: .88; }
+
+.dashboard-chart-tab {
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+
+.dashboard-chart-tab[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-background);
+}
+
+.dashboard-balance-card .dashboard-chart-tab[aria-pressed="true"] {
+  background: white;
+  color: var(--hero-start);
 }
 
 .profile-avatar {
@@ -740,10 +725,6 @@ a {
   to { opacity: 1; transform: scale(1); }
 }
 
-@keyframes dashboard-chart-reveal {
-  to { stroke-dashoffset: 0; }
-}
-
 @keyframes reward-unlocked-pop {
   0% { opacity: .7; transform: scale(.97); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-accent) 40%, transparent); }
   55% { opacity: 1; transform: scale(1.015); box-shadow: 0 0 0 8px color-mix(in srgb, var(--color-accent) 0%, transparent), 0 0 36px color-mix(in srgb, var(--color-accent) 25%, transparent); }
@@ -948,7 +929,11 @@ a {
   }
 }
 
+/* These two dark accents are too dim for small links; the logo already has a lighter version. */
+:root:is([data-theme="flamingo"], [data-theme="blue"]):not([data-mode="light"], [data-reward-theme]) .view-all-link { color: var(--brand-arrow); }
+
 .text-cashflow-income { color: var(--color-income); }
+.text-cashflow-warning { color: var(--color-warning); }
 .bg-cashflow-income { background-color: var(--color-income); }
 .text-cashflow-expense { color: var(--color-expense); }
 .bg-cashflow-expense { background-color: var(--color-expense); }
@@ -1005,7 +990,9 @@ a {
 :root {
   --color-income: #4ade80;
   --color-expense: #ff6b6b;
+  --color-warning: #d4a017;
 
+  --color-category-end: #ff9a3c;
   --color-category-1: #54c6d9;
   --color-category-2: #58c488;
   --color-category-3: #678df2;
@@ -1024,6 +1011,8 @@ a {
   --color-chart-4: #ff6b8a;
   --color-chart-5: #b991e8;
   --color-chart-6: #ffbd72;
+  --color-income: #5ad8a6;
+  --color-expense: #ff7d92;
 }
 
 :root[data-theme="blue"] {
@@ -1036,6 +1025,8 @@ a {
   --color-chart-4: #ffbe55;
   --color-chart-5: #a78bfa;
   --color-chart-6: #fb7185;
+  --color-income: #3ddc97;
+  --color-expense: #ff7066;
 }
 
 :root[data-theme="neon"] {
@@ -1048,48 +1039,8 @@ a {
   --color-chart-4: #ff9f1c;
   --color-chart-5: #9b6bff;
   --color-chart-6: #ff5e5b;
-}
-
-:root[data-mode="light"] {
-  --color-background: #c8c6ce;
-  --color-surface: #dad8df;
-  --color-border: #b6b2bd;
-  --color-text: #24212a;
-  --color-muted: #585460;
-  --color-primary: #c65b12;
-  --color-primary-hover: #a9490b;
-  --color-accent: #6427c7;
-  --color-danger: #c83e58;
-  --color-category-1: #107e93;
-  --color-category-2: #2a8b5c;
-  --color-category-3: #315cbd;
-  --color-category-4: #bf416e;
-  --color-category-5: #8b771e;
-  --color-category-6: #526b7b;
-}
-
-:root[data-mode="light"][data-theme="neon"] {
-  --color-primary: #c2185b;
-  --color-primary-hover: #a3124c;
-  --color-accent: #007c91;
-  --color-chart-1: #679000;
-  --color-chart-2: #c2185b;
-  --color-chart-3: #007c91;
-  --color-chart-4: #c26a00;
-  --color-chart-5: #6741b8;
-  --color-chart-6: #c33939;
-}
-
-:root[data-mode="light"][data-theme="blue"] {
-  --color-primary: #0e7490;
-  --color-primary-hover: #155e75;
-  --color-accent: #2541ae;
-  --color-chart-1: #2541ae;
-  --color-chart-2: #0e7490;
-  --color-chart-3: #16845f;
-  --color-chart-4: #a85e00;
-  --color-chart-5: #6741b8;
-  --color-chart-6: #c33955;
+  --color-income: #3df58c;
+  --color-expense: #ff4f6d;
 }
 
 input[type="number"]::-webkit-inner-spin-button,
@@ -1112,9 +1063,12 @@ input[type="number"] {
   --color-primary: #A46BFF;
   --color-primary-hover: #BC8CFF;
   --color-accent: #FFC46B;
+  --color-category-end: #b3244f;
   --color-danger: #FF5C7A;
   --color-income: #FFC46B;
   --color-expense: #E4798F;
+  /* Income is gold here, so the duplicate warning is more orange. */
+  --color-warning: #e8833a;
   --color-category-1: #A46BFF;
   --color-category-2: #FFC46B;
   --color-category-3: #E4798F;
@@ -1127,6 +1081,12 @@ input[type="number"] {
   --color-chart-4: #6FA8FF;
   --color-chart-5: #BC8CFF;
   --color-chart-6: #E8D9A6;
+}
+
+/* Dialogs in dark Cherry Noir use gold for actions, as the pages do. */
+:root[data-reward-theme="gold-black"]:not([data-mode="light"]) [aria-modal="true"] {
+  --color-primary: var(--color-accent);
+  --color-primary-hover: color-mix(in srgb, var(--color-accent) 85%, white);
 }
 
 /* Level 10 legend frame */
@@ -2232,53 +2192,113 @@ button:not(:disabled):active {
 }
 /* ============================================================
    Light mode guard
-   The reward palette (data-reward-theme) is dark-only and must
-   never override the light palette. These rules sit at the end
-   of the stylesheet so the light values always win in light mode.
+   The dark palettes, including data-reward-theme, must never
+   leak into light mode. These rules sit at the end of the
+   stylesheet so the light values always win in light mode.
    ============================================================ */
 :root[data-mode="light"] {
-  --color-background: #c8c6ce;
-  --color-surface: #dad8df;
-  --color-border: #b6b2bd;
-  --color-text: #24212a;
-  --color-muted: #585460;
-  --color-primary: #c65b12;
-  --color-primary-hover: #a9490b;
-  --color-accent: #6427c7;
-  --color-danger: #c83e58;
+  /* Neutral grays tinted with the accent, so each palette in Settings colors the whole page. */
+  --color-background: color-mix(in srgb, var(--color-accent) 5%, #e9e8ec);
+  --color-surface: color-mix(in srgb, var(--color-accent) 2%, #f7f6f9);
+  --color-border: color-mix(in srgb, var(--color-accent) 10%, #dad9df);
+  --color-text: #17151f;
+  --color-muted: #4e4b59;
+  --color-primary: #8c3900;
+  --color-primary-hover: #702d00;
+  --color-accent: #711f92;
+  --color-danger: #8a1c34;
+  --color-chart-3: #26479a;
   --color-category-1: #107e93;
   --color-category-2: #2a8b5c;
   --color-category-3: #315cbd;
   --color-category-4: #bf416e;
   --color-category-5: #8b771e;
   --color-category-6: #526b7b;
-  --color-income: #0f5f35;
-  --color-expense: #9b1830;
+  --color-income: #0f7a45;
+  --color-expense: #c81e4a;
+  --color-warning: #856000;
+}
+
+:root[data-mode="light"][data-theme="violet"] {
+  --color-primary: #5f33a0;
+  --color-primary-hover: #4d2784;
+  --color-accent: #3d439e;
+  --color-income: #17754f;
+  --color-expense: #bb2255;
 }
 
 :root[data-mode="light"][data-theme="neon"] {
-  --color-primary: #c2185b;
-  --color-primary-hover: #a3124c;
-  --color-accent: #007c91;
+  --color-primary: #8f0d41;
+  --color-primary-hover: #740a34;
+  --color-accent: #00525f;
   --color-chart-1: #679000;
   --color-chart-2: #c2185b;
-  --color-chart-3: #007c91;
+  --color-chart-3: #00525f;
   --color-chart-4: #c26a00;
   --color-chart-5: #6741b8;
   --color-chart-6: #c33939;
+  --color-income: #067647;
+  --color-expense: #c01f45;
 }
 
 :root[data-mode="light"][data-theme="blue"] {
-  --color-primary: #0e7490;
-  --color-primary-hover: #155e75;
+  --color-primary: #074f63;
+  --color-primary-hover: #053f50;
   --color-accent: #2541ae;
   --color-chart-1: #2541ae;
   --color-chart-2: #0e7490;
-  --color-chart-3: #16845f;
+  --color-chart-3: #0a563c;
   --color-chart-4: #a85e00;
   --color-chart-5: #6741b8;
   --color-chart-6: #c33955;
+  --color-income: #0b7550;
+  --color-expense: #c22440;
 }
+
+/* Cherry Noir in light mode: warm cream, cherry for actions, gold for details. */
+:root[data-mode="light"][data-reward-theme="gold-black"] {
+  --color-background: color-mix(in srgb, var(--color-accent) 3%, #f3ebdb);
+  --color-surface: color-mix(in srgb, var(--color-accent) 1%, #fcf7ec);
+  --color-border: color-mix(in srgb, var(--color-accent) 6%, #dfd1b4);
+  --color-text: #21130f;
+  --color-muted: #5b483b;
+  --color-primary: #6f4800;
+  --color-primary-hover: #583900;
+  --color-accent: #96193f;
+  /* Warmer than the cherry accent, so an exceeded limit still stands out. */
+  --color-danger: #a02700;
+  --color-income: #3b7018;
+  --color-expense: #bd2130;
+  --color-category-end: #dba237;
+  --color-chart-1: #96193f;
+  --color-chart-2: #b57a10;
+  --color-chart-3: #6f4800;
+  --color-chart-4: #6b3fa0;
+  --color-chart-5: #b3476a;
+  --color-chart-6: #8a6d2f;
+}
+
+/*
+   In light mode Cherry Noir keeps cherry for actions and links, but shows progress and
+   selected states in the gold of its dark palette. Elements without a matching ARIA state
+   opt in with the accent-mark class.
+*/
+:root[data-mode="light"][data-reward-theme="gold-black"] :is(.accent-mark, .sidebar-link-active, .plan-status-complete, .plan-completed-badge, [role="progressbar"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
+  --color-accent: #ffc46b;
+  --gold-text: #8a5a00;
+
+  &.text-accent, .text-accent, .palette-special-badge, &.sidebar-link-active, &.plan-status-complete, &.plan-completed-badge { color: var(--gold-text); }
+  &.bg-accent, .bg-accent { color: var(--color-text); }
+  &:focus-visible { outline-color: var(--gold-text); }
+}
+
+:root[data-mode="light"][data-reward-theme="gold-black"] :is(.border-accent\/55, .shared-plan-card-complete) { border-color: #d99a2b !important; }
+
+:root[data-mode="light"] :is(.bg-cashflow-income, .bg-cashflow-expense) { color: white; }
+
+/* Faded text on small Rewards labels is too weak on the light palette. */
+:root[data-mode="light"] .text-muted\/80 { color: var(--color-muted); }
+:root[data-mode="light"] .bg-primary .opacity-80 { opacity: 1; }
 
 :root[data-mode="light"] .legend-title-badge {
   border-color: rgb(150 100 10 / 48%);
@@ -2389,7 +2409,7 @@ button:not(:disabled):active {
   border-radius: 1rem;
   border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
   background: color-mix(in srgb, var(--color-background) 55%, transparent);
-  padding: 0.45rem 0.75rem 0.45rem 0.45rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.45rem;
 }
 
 .community-stat-icon {

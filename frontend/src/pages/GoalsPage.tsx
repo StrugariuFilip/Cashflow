@@ -324,18 +324,13 @@ export default function GoalsPage() {
   const myUserId = getCurrentUserId();
 
   return (
-    <PageLayout>
-      <header className="mb-7 flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-border/70 bg-surface p-4 shadow-sm sm:p-6">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">Goals & Budgets</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">Build savings habits and keep monthly spending on track.</p>
-        </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <button type="button" onClick={openNewBudget} className="flex-1 cursor-pointer rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-primary/50 hover:bg-primary/10 hover:text-primary sm:flex-none">Set a limit</button>
-          <button type="button" onClick={openNewGoal} className="flex-1 cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/15 transition hover:-translate-y-0.5 hover:brightness-110 sm:flex-none">New savings goal</button>
-        </div>
-      </header>
-
+    <PageLayout
+      title="Goals & Budgets"
+      actions={<>
+        <button type="button" onClick={openNewBudget} className="flex-1 cursor-pointer whitespace-nowrap rounded-xl border border-border px-3 py-2.5 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent sm:flex-none sm:px-4">Set a limit</button>
+        <button type="button" onClick={openNewGoal} className="flex-1 cursor-pointer whitespace-nowrap rounded-xl bg-accent px-3 py-[11px] text-sm font-semibold text-white transition hover:opacity-85 sm:flex-none sm:px-4">New savings goal</button>
+      </>}
+    >
       {loading && <PageState kind="loading" title="Loading your plan" message="Gathering your goals and this month’s spending…" />}
       {!loading && loadError && <PageState kind="error" title="Your plan could not be loaded" message={loadError} actionLabel="Try again" onAction={() => setReloadKey((value) => value + 1)} />}
 
@@ -370,15 +365,15 @@ export default function GoalsPage() {
                               <p className="mt-1 text-xs text-muted">{goal.target_date ? `Target date · ${formatDate(goal.target_date)}` : "No target date"}</p>
                             </div>
                           </div>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
+                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "accent-mark border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
                         </div>
 
                         <div className="mt-6 flex items-end justify-between gap-3">
                           <p className="text-2xl font-bold tabular-nums text-text">{formatAmount(goal.current_amount)} <span className="text-sm font-medium text-muted">/ {formatAmount(goal.target_amount)}</span></p>
-                          <p className="text-sm font-bold tabular-nums text-accent">{Math.round(goal.progress_percentage)}%</p>
+                          <p className="accent-mark text-sm font-bold tabular-nums text-accent">{Math.round(goal.progress_percentage)}%</p>
                         </div>
                         <ProgressTrack percentage={progress} label={`${goal.title} savings progress`} color="accent" />
-                        {complete && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
+                        {complete && <p className="accent-mark mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
                         {!complete && (
                           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/55 px-3.5 py-3">
                             <div className="flex min-w-0 items-center gap-2.5">
@@ -447,7 +442,7 @@ export default function GoalsPage() {
                     </div>
                     <p className="mt-2 text-xs text-muted">Created by <span className="font-medium text-text">{creator ? `${creator.first_name} ${creator.last_name}` : "a group member"}</span></p>
                     <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-[11px] text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{getRewardTitleName(member.equipped_title_id) && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-accent">{getRewardTitleName(member.equipped_title_id)}</span>}</span>)}</div>
-                    <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${overLimit ? "text-danger" : "text-accent"}`}>{Math.round(progress)}%</p></div>
+                    <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${overLimit ? "text-danger" : "accent-mark text-accent"}`}>{Math.round(progress)}%</p></div>
                     <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={overLimit ? "danger" : isSavings ? "accent" : "primary"} />
                     <p className="mt-2 text-xs text-muted">{complete ? "Your group reached its shared savings target." : isSavings ? "Contributed toward the shared target" : `Spent this month${plan.category ? ` · ${plan.category}` : ""}`}</p>
                     {complete && <p className="plan-completed-badge mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><GoalCompletedIcon /> Group goal completed</p>}
@@ -545,7 +540,7 @@ export default function GoalsPage() {
                   const barWidth = Math.min(percent, 100);
                   const over = percent >= 100;
                   const close = percent >= 80;
-                  const tone = over ? "text-danger" : close ? "text-primary" : "text-accent";
+                  const tone = over ? "text-danger" : close ? "text-primary" : "accent-mark text-accent";
                   return (
                     <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg sm:p-6">
                       <div className="flex items-start justify-between gap-3">
@@ -554,7 +549,7 @@ export default function GoalsPage() {
                           <h3 className="mt-1 text-lg font-bold text-text">{budget.category}</h3>
                           {budget.is_shared && <><p className="mt-1 text-xs font-medium text-accent">{budget.group_name} · created by {budget.created_by}</p><p className="mt-1 text-[11px] leading-5 text-muted">Members: {budget.member_names?.join(", ")}</p></>}
                         </div>
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${over ? "border-danger/25 bg-danger/10 text-danger" : close ? "border-primary/20 bg-primary/10 text-primary" : "border-accent/20 bg-accent/10 text-accent"}`}>
+                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${over ? "border-danger/25 bg-danger/10 text-danger" : close ? "border-primary/20 bg-primary/10 text-primary" : "accent-mark border-accent/20 bg-accent/10 text-accent"}`}>
                           {over ? "Over limit" : close ? "Near limit" : "On track"}
                         </span>
                       </div>

@@ -41,7 +41,7 @@
 
 **Dashboard**
 - Income, expenses, balance, recent activity, monthly comparison, and spending by category.
-- Yearly, monthly, weekly, and daily views.
+- Yearly, monthly, and weekly views, with details for a selected day of the week.
 
 **Savings plan**
 - Create savings goals with a target amount and optional date, record contributions, and track progress.

@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import CashFlowMark from "../components/CashFlowMark";
+import CashFlowName from "../components/CashFlowName";
 import { API_URL } from "../lib/api";
 import { getToken, saveToken } from "../lib/auth";
 
@@ -241,8 +242,8 @@ export default function LoginPage() {
                   Your activity, organized in one place
                 </p>
               </div>
-              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-2.5 py-1.5 text-[10px] font-bold tracking-[0.16em] text-text">
-                <CashFlowMark size={22} /> CASHFLOW
+              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-2.5 py-1.5 text-sm">
+                <CashFlowMark size={18} /> <CashFlowName />
               </span>
             </div>
             <div className="mt-7 flex h-28 items-end gap-2" aria-hidden="true">
@@ -280,14 +281,14 @@ export default function LoginPage() {
             className="rounded-[2rem] border border-border/70 bg-surface/95 p-7 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9"
           >
             <div className="flex items-center gap-3">
-              <CashFlowMark size={38} />
+              <CashFlowMark size={36} />
               <div>
-                <p className="text-sm font-bold tracking-[0.2em] text-primary">CASHFLOW</p>
+                <p className="text-xl leading-6"><CashFlowName /></p>
                 <p className="mt-0.5 text-[11px] text-muted">Personal finance</p>
               </div>
             </div>
 
-            <h2 className="mt-8 text-3xl font-bold tracking-tight">
+            <h2 className="page-title mt-8 text-3xl font-bold tracking-tight">
               {isResettingPassword
                 ? "Reset your password"
                 : isRegistering

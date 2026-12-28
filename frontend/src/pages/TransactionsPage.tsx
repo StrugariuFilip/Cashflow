@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
+import CategoryIcon from "../components/CategoryIcon";
 import PageLayout from "../components/PageLayout";
 import DatePicker from "../components/DatePicker";
 import PageState from "../components/PageState";
 import ThemedSelect from "../components/ThemedSelect";
-import { CSV_IMPORT_LIMIT, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
+import { CSV_IMPORT_LIMIT, findDuplicateLines, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
 import type { CategoryBudget } from "../types/financial";
-import { addBudgetOverrunNotification } from "../lib/notifications";
+import { addBudgetOverrunNotification, getDaysUntilDate } from "../lib/notifications";
 import { awardRewardOnce, DAILY_TRANSACTION_QUEST_POINTS, getDailyTransactionQuestActionId } from "../lib/rewards";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
@@ -39,6 +40,7 @@ export default function TransactionsPage() {
   const [availableCategories, setAvailableCategories] = useState<string[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [totalTransactions, setTotalTransactions] = useState(0);
+  const [unfilteredTotal, setUnfilteredTotal] = useState<number | null>(null);
   const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(1);
   const [loadingList, setLoadingList] = useState(true);
@@ -54,18 +56,23 @@ export default function TransactionsPage() {
   const [showImport, setShowImport] = useState(false);
   const [csvFileName, setCsvFileName] = useState("");
   const [csvPreview, setCsvPreview] = useState<CsvPreview | null>(null);
+  const [duplicateLines, setDuplicateLines] = useState(new Set<number>());
+  const [duplicateCheckFailed, setDuplicateCheckFailed] = useState(false);
+  const [selectedLines, setSelectedLines] = useState(new Set<number>());
   const [csvReading, setCsvReading] = useState(false);
   const [csvImporting, setCsvImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
   const [updateMethod, setUpdateMethod] = useState<UpdateMethod>("PATCH");
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
   const [transactionToDelete, setTransactionToDelete] =
     useState<Transaction | null>(null);
   const [filter, setFilter] = useState<TransactionFilter>("all");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<TransactionSort>("date-desc");
   const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
@@ -128,11 +135,15 @@ export default function TransactionsPage() {
 
   const loadSummary = useCallback(async () => {
     setSummaryError("");
-    const response = await fetch(`${API_URL}/api/v1/dashboard/summary`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
-    });
+    const headers = { Authorization: `Bearer ${getToken()}` };
+    const [response, countResponse] = await Promise.all([
+      fetch(`${API_URL}/api/v1/dashboard/summary`, { headers }),
+      // The summary has no count, and the list only returns the filtered one.
+      fetch(`${API_URL}/api/v1/transactions/history?page_size=1`, { headers }).catch(() => null),
+    ]);
     if (!response.ok) throw new Error(await getErrorMessage(response));
     setSummary((await response.json()) as Summary);
+    setUnfilteredTotal(countResponse?.ok ? (await countResponse.json() as TransactionPage).total : null);
   }, []);
 
   useEffect(() => {
@@ -210,6 +221,30 @@ export default function TransactionsPage() {
     (row): row is CsvPreviewRow & { transaction: CsvTransaction } => row.transaction !== null,
   );
   const invalidImportRows = (csvPreview?.rows ?? []).filter((row) => row.errors.length > 0);
+  const selectedRows = importableRows.filter((row) => selectedLines.has(row.line));
+  const readyRows = importableRows.filter((row) => !duplicateLines.has(row.line));
+  const allReadySelected = readyRows.length > 0 && readyRows.every((row) => selectedLines.has(row.line));
+
+  const clearSearch = () => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete("search");
+    setSearchParams(nextParams, { replace: true });
+  };
+  const activeFilters = [
+    { active: categoryFilter, label: formatCategory(categoryFilter), clear: () => setCategoryFilter("") },
+    { active: dateFrom, label: dateFrom && `From ${formatDate(dateFrom)}`, clear: () => setDateFrom("") },
+    { active: dateTo, label: dateTo && `To ${formatDate(dateTo)}`, clear: () => setDateTo("") },
+    { active: searchQuery, label: `Search: ${searchQuery}`, clear: clearSearch },
+  ].filter((item) => item.active);
+
+  // Only the date order keeps the transactions of one day together.
+  const groupedByDay = sort.startsWith("date");
+  const transactionGroups = groupedByDay
+    ? [...new Set(transactions.map((transaction) => transaction.transaction_date))].map((date) => ({
+        label: getDayLabel(date),
+        items: transactions.filter((transaction) => transaction.transaction_date === date),
+      }))
+    : [{ label: "", items: transactions }];
 
   function resetForm() {
     setEditingTransaction(null);
@@ -347,7 +382,21 @@ export default function TransactionsPage() {
 
     setCsvReading(true);
     try {
-      setCsvPreview(previewTransactionsCsv(await file.text()));
+      const preview = previewTransactionsCsv(await file.text());
+      let existing: Transaction[] | null = null;
+      if (preview.rows.length) {
+        try {
+          const response = await fetch(`${API_URL}/api/v1/transactions`, { headers: { Authorization: `Bearer ${getToken()}` } });
+          if (response.ok) existing = await response.json() as Transaction[];
+        } catch {
+          // The import still works; the dialog says that duplicates were not checked.
+        }
+      }
+      const duplicates = findDuplicateLines(preview.rows, existing ?? []);
+      setDuplicateCheckFailed(preview.rows.length > 0 && !existing);
+      setDuplicateLines(duplicates);
+      setSelectedLines(new Set(preview.rows.filter((row) => row.transaction && !duplicates.has(row.line)).map((row) => row.line)));
+      setCsvPreview(preview);
     } catch {
       setCsvPreview({ rows: [], error: "The selected file could not be read." });
     } finally {
@@ -355,8 +404,16 @@ export default function TransactionsPage() {
     }
   }
 
+  function toggleImportRow(line: number) {
+    setSelectedLines((current) => {
+      const next = new Set(current);
+      if (!next.delete(line)) next.add(line);
+      return next;
+    });
+  }
+
   async function submitCsvImport() {
-    if (!importableRows.length) return;
+    if (!selectedRows.length) return;
     setCsvImporting(true);
     try {
       const response = await fetch(`${API_URL}/api/v1/transactions/import`, {
@@ -365,19 +422,20 @@ export default function TransactionsPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${getToken()}`,
         },
-        body: JSON.stringify({ transactions: importableRows.map((row) => row.transaction) }),
+        body: JSON.stringify({ transactions: selectedRows.map((row) => row.transaction) }),
       });
       if (!response.ok) throw new Error(await getErrorMessage(response));
       const imported = await response.json() as Transaction[];
+      const skippedCount = (csvPreview?.rows.length ?? 0) - imported.length;
       const dailyQuestEarned = imported.length > 0
         && awardRewardOnce(getDailyTransactionQuestActionId(), DAILY_TRANSACTION_QUEST_POINTS);
       setShowImport(false);
       setCsvFileName("");
       setCsvPreview(null);
       setPage(1);
-      toast.success(`${imported.length} transactions imported.`, {
+      toast.success(`${imported.length} ${imported.length === 1 ? "transaction" : "transactions"} imported.`, {
         description: [
-          invalidImportRows.length ? `${invalidImportRows.length} invalid ${invalidImportRows.length === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
+          skippedCount ? `${skippedCount} ${skippedCount === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
           dailyQuestEarned ? `Daily transaction quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} points and XP.` : "",
         ].filter(Boolean).join(" "),
       });
@@ -589,39 +647,19 @@ export default function TransactionsPage() {
     "w-full rounded-xl border border-border bg-surface px-4 py-3 text-text shadow-sm outline-none transition duration-200 placeholder:text-muted/70 hover:border-accent/60 focus:border-accent focus:ring-4 focus:ring-accent/10";
 
   return (
-    <PageLayout>
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-4 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:gap-5 sm:p-8">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text sm:text-4xl">
-            Transactions
-          </h1>
-          <p className="mt-2 text-sm leading-6 text-muted">
-            Manage your income and expenses.
-          </p>
-        </div>
-
-        {!showForm && (
-          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
-            <button type="button" onClick={() => { void exportTransactionsCsv(); }} disabled={exporting || totalTransactions === 0} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:cursor-not-allowed disabled:opacity-45">
-              {exporting ? <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <DownloadIcon />}
-              {exporting ? "Exporting…" : "Export CSV"}
-            </button>
-            <button type="button" onClick={() => { setCsvFileName(""); setCsvPreview(null); setShowImport(true); }} className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 py-3 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent">
-              <UploadIcon /> Import CSV
-            </button>
-            <button
-              type="button"
-              onClick={openCreateForm}
-              className="group/add flex cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-accent px-5 py-3 font-semibold text-background shadow-lg shadow-accent/15 transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-accent/25 active:scale-[0.98]"
-            >
-              <span className="flex size-6 items-center justify-center rounded-lg bg-background/15 transition-transform duration-200 group-hover/add:rotate-90" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" className="size-4"><path d="M10 3.5v13M3.5 10h13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></span>
-              Add transaction
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="ml-1 size-4 transition-transform group-hover/add:translate-x-1"><path d="M4 10h11m-4-4 4 4-4 4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </button>
-          </div>
-        )}
-      </div>
-
+    <PageLayout
+      title="Transactions"
+      actions={<>
+        <button type="button" onClick={() => { void exportTransactionsCsv(); }} disabled={exporting || totalTransactions === 0} className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border px-3 py-2.5 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none sm:px-4">
+          {exporting ? <span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <span className="hidden sm:block"><DownloadIcon /></span>}
+          {exporting ? "Exporting…" : "Export CSV"}
+        </button>
+        <button type="button" onClick={() => { setCsvFileName(""); setCsvPreview(null); setShowImport(true); }} className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border px-3 py-2.5 text-sm font-semibold text-text transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent sm:flex-none sm:px-4">
+          <span className="hidden sm:block"><UploadIcon /></span> Import CSV
+        </button>
+        <button type="button" onClick={openCreateForm} className="flex-1 cursor-pointer whitespace-nowrap rounded-xl bg-accent px-3 py-[11px] text-sm font-semibold text-white transition hover:opacity-85 sm:flex-none sm:px-4">Add transaction</button>
+      </>}
+    >
       {summaryError && (
         <PageState
           kind="error"
@@ -629,25 +667,27 @@ export default function TransactionsPage() {
           message={summaryError}
           actionLabel="Retry summary"
           onAction={() => { void loadSummary().catch((err: unknown) => setSummaryError(err instanceof Error ? err.message : "Could not load the account summary.")); }}
-          className="mt-4"
+          className="mb-4"
         />
       )}
 
-        <section className="mt-5 grid gap-3 sm:grid-cols-3">
+        <section aria-label="Totals" className="grid divide-y divide-border rounded-2xl border border-border bg-surface shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <OverviewCard
           label="Transactions"
-          value={String(totalTransactions)}
+          value={unfilteredTotal !== null && (filter !== "all" || activeFilters.length > 0) ? `${totalTransactions} of ${unfilteredTotal}` : String(totalTransactions)}
           accent="text-text"
         />
         <OverviewCard
           label="Income"
           value={summary ? formatAmount(Number(summary.total_income)) : "—"}
           accent="text-cashflow-income"
+          dimmed={filter === "expense"}
         />
         <OverviewCard
           label="Expenses"
           value={summary ? formatAmount(Number(summary.total_expenses)) : "—"}
           accent="text-cashflow-expense"
+          dimmed={filter === "income"}
         />
       </section>
 
@@ -998,17 +1038,8 @@ export default function TransactionsPage() {
         </div>
       )}
 
-      <section className="mt-9 rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-text">History</h2>
-            <p className="mt-1 text-sm text-muted">
-              {totalTransactions === 0
-                ? "0 transactions"
-                : `Showing ${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, totalTransactions)} of ${totalTransactions} transactions`}
-            </p>
-          </div>
-
+      <section aria-label="Transaction history" className="mt-6 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-7">
+        <div className={`relative flex flex-wrap items-center justify-between gap-3 ${showFilters ? "z-50" : ""}`}>
           <div className="flex rounded-xl border border-border bg-surface p-1">
             {(
               [
@@ -1027,7 +1058,7 @@ export default function TransactionsPage() {
                 }}
                 className={`cursor-pointer rounded-lg px-3 py-2 text-sm transition ${
                   filter === value
-                    ? "bg-accent text-background"
+                    ? value === "all" ? "bg-accent text-white" : `${value === "income" ? "bg-cashflow-income" : "bg-cashflow-expense"} text-background`
                     : "text-muted hover:text-text"
                 }`}
               >
@@ -1035,50 +1066,35 @@ export default function TransactionsPage() {
               </button>
             ))}
           </div>
+
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div onKeyDown={(event) => { if (event.key === "Escape" && showFilters) { setShowFilters(false); event.currentTarget.querySelector("button")?.focus(); } }}>
+              <button type="button" aria-label={activeFilters.length ? `Filters, ${activeFilters.length} active` : "Filters"} aria-expanded={showFilters} aria-controls="transaction-filters" onClick={() => setShowFilters((current) => !current)} className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-border bg-surface px-4 py-3 text-sm font-semibold text-text shadow-sm transition hover:border-accent/60">
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4 text-muted"><path d="M3 5.5h14M5.5 10h9M8 14.5h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                Filters
+                {activeFilters.length > 0 && <span className="accent-mark"><span className="flex size-5 items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-white">{activeFilters.length}</span></span>}
+              </button>
+              {showFilters && <>
+                <button type="button" tabIndex={-1} aria-label="Close filters" onClick={() => setShowFilters(false)} className="fixed inset-0 cursor-default" />
+                <div id="transaction-filters" role="group" aria-label="Filters" className="absolute right-0 top-full mt-2 w-full space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-2xl sm:w-80">
+                  <div className="text-sm font-semibold text-muted"><span className="mb-1.5 block">Category</span><ThemedSelect id="transaction-category-filter" ariaLabel="Filter by category" value={categoryFilter} placeholder="All categories" options={[{ value: "", label: "All categories" }, ...availableCategories.map((item) => ({ value: item, label: formatCategory(item) }))]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} /></div>
+                  <div className="text-sm font-semibold text-muted"><label htmlFor="history-date-from" className="mb-1.5 block">From date</label><DatePicker id="history-date-from" value={dateFrom} onChange={(value) => { setDateFrom(value); setPage(1); }} /></div>
+                  <div className="text-sm font-semibold text-muted"><label htmlFor="history-date-to" className="mb-1.5 block">To date</label><DatePicker id="history-date-to" value={dateTo} onChange={(value) => { setDateTo(value); setPage(1); }} /></div>
+                  {dateFrom && dateTo && dateFrom > dateTo && <p className="text-xs font-medium text-danger">The start date must be on or before the end date.</p>}
+                  <button type="button" disabled={activeFilters.length === 0} onClick={() => { setCategoryFilter(""); setDateFrom(""); setDateTo(""); if (searchQuery) clearSearch(); setPage(1); }} className="w-full cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text transition hover:border-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-border">Reset</button>
+                </div>
+              </>}
+            </div>
+            <div className="min-w-0 flex-1 sm:w-44 sm:flex-none"><ThemedSelect id="transaction-sort" ariaLabel="Sort transactions" value={sort} placeholder="Newest first" options={[{ value: "date-desc", label: "Newest first" }, { value: "date-asc", label: "Oldest first" }, { value: "amount-desc", label: "Highest amount" }, { value: "amount-asc", label: "Lowest amount" }]} onChange={(value) => { setSort(value as TransactionSort); setPage(1); }} /></div>
+          </div>
         </div>
 
-        <div className="mt-5 rounded-2xl border border-border/70 bg-background/55 p-3 sm:p-4">
-          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <label className="block min-w-0 text-xs font-semibold text-muted">Category
-              <div className="mt-1.5"><ThemedSelect id="transaction-category-filter" ariaLabel="Filter by category" value={categoryFilter} placeholder="All categories" options={[{ value: "", label: "All categories" }, ...availableCategories.map((item) => ({ value: item, label: formatCategory(item) }))]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} /></div>
-            </label>
-            <label className="block min-w-0 text-xs font-semibold text-muted">Sort by
-              <div className="mt-1.5"><ThemedSelect id="transaction-sort" ariaLabel="Sort transactions" value={sort} placeholder="Newest first" options={[{ value: "date-desc", label: "Newest first" }, { value: "date-asc", label: "Oldest first" }, { value: "amount-desc", label: "Highest amount" }, { value: "amount-asc", label: "Lowest amount" }]} onChange={(value) => { setSort(value as TransactionSort); setPage(1); }} /></div>
-            </label>
-            <button
-              type="button"
-              disabled={filter === "all" && !categoryFilter && !dateFrom && !dateTo && sort === "date-desc" && !searchQuery}
-              onClick={() => {
-                setFilter("all");
-                setCategoryFilter("");
-                setDateFrom("");
-                setDateTo("");
-                setSort("date-desc");
-                setPage(1);
-                if (searchQuery) {
-                  const nextParams = new URLSearchParams(searchParams);
-                  nextParams.delete("search");
-                  setSearchParams(nextParams, { replace: true });
-                }
-              }}
-              className="mt-auto inline-flex h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold text-muted transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-border disabled:hover:bg-transparent disabled:hover:text-muted"
-            >
-              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4"><path d="M3.5 7.5A6.5 6.5 0 0 1 15 4l1.5 1.5M16.5 3.5v2H14.5M16.5 12.5A6.5 6.5 0 0 1 5 16l-1.5-1.5M3.5 16.5v-2h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              Reset filters
-            </button>
-          </div>
-          <div className="mt-3 grid min-w-0 grid-cols-2 gap-2.5 sm:gap-3">
-            <div className="min-w-0 text-xs font-semibold text-muted">
-              <span className="mb-1.5 block">From date</span>
-              <div className="flex min-w-0 items-center gap-1"><div className="min-w-0 flex-1"><DatePicker id="history-date-from" value={dateFrom} onChange={(value) => { setDateFrom(value); setPage(1); }} /></div><button type="button" onClick={() => { setDateFrom(""); setPage(1); }} disabled={!dateFrom} aria-label="Clear start date" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-35">×</button></div>
-            </div>
-            <div className="min-w-0 text-xs font-semibold text-muted">
-              <span className="mb-1.5 block">To date</span>
-              <div className="flex min-w-0 items-center gap-1"><div className="min-w-0 flex-1"><DatePicker id="history-date-to" value={dateTo} onChange={(value) => { setDateTo(value); setPage(1); }} /></div><button type="button" onClick={() => { setDateTo(""); setPage(1); }} disabled={!dateTo} aria-label="Clear end date" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-35">×</button></div>
-            </div>
-          </div>
-          {dateFrom && dateTo && dateFrom > dateTo && <p className="mt-2 text-xs font-medium text-danger">The start date must be on or before the end date.</p>}
-        </div>
+        {activeFilters.length > 0 && <ul aria-label="Active filters" className="mt-3 flex flex-wrap gap-2">
+          {activeFilters.map((item) => <li key={item.label} className="flex max-w-full items-center rounded-full border border-border bg-background pl-3 text-sm text-text">
+            <span className="truncate">{item.label}</span>
+            <button type="button" aria-label={`Remove filter ${item.label}`} onClick={() => { item.clear(); setPage(1); }} className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted transition hover:text-text">×</button>
+          </li>)}
+        </ul>}
 
         <div className="mt-4 space-y-3">
           {loadingList && <PageState kind="loading" title="Loading transactions" message="Fetching this page of your activity…" />}
@@ -1100,89 +1116,43 @@ export default function TransactionsPage() {
           {!loadingList && !listError && transactions.length === 0 && (
             <PageState
               kind="empty"
-              title={filter === "all" ? "No transactions yet" : "No matching transactions"}
-              message={filter === "all" ? "Add your first transaction to start building your financial history." : "Try another type filter or adjust your search."}
+              title={filter === "all" && !activeFilters.length ? "No transactions yet" : "No matching transactions"}
+              message={filter === "all" && !activeFilters.length ? "Add your first transaction to start building your financial history." : "Try another type or remove a filter."}
             />
           )}
 
-          {!loadingList && !listError && transactions.map((transaction) => (
-            <article
-              key={transaction.id}
-              className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5"
-            >
-              <div className="flex min-w-0 items-start gap-4">
-                <span
-                  aria-hidden="true"
-                  className={`mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl border ${
-                    transaction.type === "income"
-                      ? "border-current/20 bg-current/10 text-cashflow-income"
-                      : "border-current/20 bg-current/10 text-cashflow-expense"
-                  }`}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                    {transaction.type === "income" ? (
-                      <><path d="M12 4v12"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></>
-                    ) : (
-                      <><path d="M12 20V8"/><path d="m7 13 5-5 5 5"/><path d="M5 4h14"/></>
-                    )}
-                  </svg>
-                </span>
-
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-text">
-                    {transaction.description || transaction.category}
-                  </p>
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span
-                      className="rounded-full border px-2.5 py-1 font-medium"
-                      style={getCategoryChipStyle(transaction.category)}
-                    >
-                      {formatCategory(transaction.category)}
-                    </span>
-                    <span className="text-muted/80">
-                      {formatDate(transaction.transaction_date)}
-                    </span>
-                  </div>
+          {!loadingList && !listError && transactionGroups.map((group) => <div key={group.label}>
+            {group.label && <h2 className="mt-4 text-sm font-semibold text-muted">{group.label}</h2>}
+            <ul className="divide-y divide-border/50">
+            {group.items.map((transaction) => (
+              <li key={transaction.id} className="group flex items-center gap-3 py-3.5 sm:gap-4">
+                <CategoryIcon transaction={transaction} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-base font-medium text-text">{transaction.description || formatCategory(transaction.category)}</p>
+                  <p className="mt-0.5 truncate text-sm text-muted">{[transaction.description && formatCategory(transaction.category), !groupedByDay && formatDate(transaction.transaction_date)].filter(Boolean).join(" · ")}</p>
                 </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                <div
-                  className={`mr-auto flex items-baseline gap-2 sm:mr-2 sm:block sm:text-right ${
-                    transaction.type === "income"
-                      ? "text-cashflow-income"
-                      : "text-cashflow-expense"
-                  }`}
-                >
-                  <span className="text-xs font-semibold sm:block">{transaction.type === "income" ? "Income" : "Expense"}</span>
-                  <span className="text-base font-bold text-text">
-                    {transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}
-                  </span>
+                <span className={`shrink-0 text-base font-semibold tabular-nums ${transaction.type === "income" ? "text-cashflow-income" : "text-cashflow-expense"}`}>{transaction.type === "income" ? "+" : "−"}{formatAmount(Number(transaction.amount))}</span>
+                <div className={`relative ${openMenuId === transaction.id ? "z-40" : ""}`} onKeyDown={(event) => { if (event.key === "Escape") setOpenMenuId(null); }}>
+                  <button type="button" aria-label={`Actions for ${transaction.description || formatCategory(transaction.category)}`} aria-expanded={openMenuId === transaction.id} onClick={() => setOpenMenuId((current) => current === transaction.id ? null : transaction.id)} className="flex size-10 cursor-pointer items-center justify-center rounded-lg text-xl text-muted transition group-hover:bg-background group-hover:text-text focus-visible:text-text">⋯</button>
+                  {openMenuId === transaction.id && <>
+                    <button type="button" tabIndex={-1} aria-label="Close actions" onClick={() => setOpenMenuId(null)} className="fixed inset-0 cursor-default" />
+                    <div className="absolute right-0 top-full mt-1 w-36 rounded-xl border border-border bg-surface p-1 shadow-xl">
+                      <button type="button" onClick={() => { setOpenMenuId(null); openEditForm(transaction, "PATCH"); }} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-text transition hover:bg-background">Edit</button>
+                      <button type="button" onClick={() => { setOpenMenuId(null); setTransactionToDelete(transaction); }} className="w-full cursor-pointer rounded-lg px-3 py-2 text-left text-sm text-danger transition hover:bg-danger/10">Delete</button>
+                    </div>
+                  </>}
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => openEditForm(transaction, "PATCH")}
-                  className="cursor-pointer rounded-lg border border-border px-3 py-2 text-sm text-muted transition hover:border-accent hover:text-accent"
-                >
-                  Edit
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setTransactionToDelete(transaction)}
-                  className="cursor-pointer rounded-lg border border-danger/40 px-3 py-2 text-sm text-danger transition hover:bg-danger/10"
-                >
-                  Delete
-                </button>
-              </div>
-            </article>
-          ))}
+              </li>
+            ))}
+            </ul>
+          </div>)}
         </div>
 
         <div className={`${listError ? "hidden" : ""} mt-6 flex flex-wrap items-center justify-between gap-3`}>
           <p className="text-sm text-muted">
-            Page {totalPages === 0 ? 0 : page} of {totalPages}
+            {totalTransactions === 0
+              ? "0 transactions"
+              : `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, totalTransactions)} of ${totalTransactions} · Page ${page} of ${totalPages}`}
           </p>
           <div className="flex gap-2">
             <button
@@ -1215,7 +1185,7 @@ export default function TransactionsPage() {
             <div className="flex items-start justify-between gap-4 border-b border-border/70 p-5 sm:p-6">
               <div className="min-w-0">
                 <h2 id="csv-import-title" className="text-xl font-bold text-text sm:text-2xl">Import transactions</h2>
-                <p className="mt-1 text-sm leading-5 text-muted">Upload a CSV, review the rows, then import the valid transactions.</p>
+                <p className="mt-1 text-sm leading-5 text-muted">Upload a CSV, review the rows, then import the ones you select.</p>
               </div>
               <button type="button" disabled={csvImporting} onClick={() => setShowImport(false)} aria-label="Close CSV import" className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-muted transition hover:border-accent/50 hover:text-accent disabled:opacity-50">×</button>
             </div>
@@ -1240,25 +1210,28 @@ export default function TransactionsPage() {
                 <>
                   <div className="grid gap-3 sm:grid-cols-3">
                     <ImportCountCard label="Rows found" value={String(csvPreview.rows.length)} tone="neutral" />
-                    <ImportCountCard label="Ready to import" value={String(importableRows.length)} tone="good" />
+                    <ImportCountCard label="Ready to import" value={String(readyRows.length)} tone="good" />
                     <ImportCountCard label="Needs attention" value={String(invalidImportRows.length)} tone={invalidImportRows.length ? "warning" : "neutral"} />
                   </div>
-                  {invalidImportRows.length > 0 && <p className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-xs leading-5 text-text">Rows with errors will be skipped. Valid rows are saved together; fix the listed rows in your CSV and upload it again to import them.</p>}
+                  {invalidImportRows.length > 0 && <p className="rounded-xl border border-primary/25 bg-primary/10 px-4 py-3 text-xs leading-5 text-text">Rows with errors cannot be selected. Fix them in your CSV and upload it again to import them.</p>}
+                  {duplicateLines.size > 0 && <p className="rounded-xl border border-border bg-background/60 px-4 py-3 text-xs leading-5 text-text">{duplicateLines.size} {duplicateLines.size === 1 ? "row matches a transaction" : "rows match transactions"} you already have, so {duplicateLines.size === 1 ? "it is" : "they are"} not selected. Tick {duplicateLines.size === 1 ? "it" : "them"} to import anyway.</p>}
+                  {duplicateCheckFailed && <p role="alert" className="rounded-xl border border-danger/30 bg-danger/10 px-4 py-3 text-xs leading-5 text-text">Your existing transactions could not be loaded, so duplicates are not marked. Check the rows before importing.</p>}
                   <div className="overflow-hidden rounded-2xl border border-border/70">
                     <div className="themed-scrollbar max-h-[min(42vh,26rem)] overflow-auto">
                       <table className="w-full min-w-[900px] border-collapse text-left text-xs">
                         <thead className="sticky top-0 z-10 bg-background text-xs text-muted">
-                          <tr><th className="px-3 py-3 font-bold">Line</th><th className="px-3 py-3 font-bold">Type</th><th className="px-3 py-3 font-bold">Amount</th><th className="px-3 py-3 font-bold">Category</th><th className="px-3 py-3 font-bold">Date</th><th className="px-3 py-3 font-bold">Description</th><th className="px-3 py-3 font-bold">Validation</th></tr>
+                          <tr><th className="accent-mark w-10 p-0"><label className="flex cursor-pointer justify-center p-3"><input type="checkbox" aria-label="Select all ready rows" checked={allReadySelected} disabled={csvImporting || readyRows.length === 0} ref={(input) => { if (input) input.indeterminate = selectedRows.length > 0 && !allReadySelected; }} onChange={() => setSelectedLines((current) => new Set(allReadySelected ? [] : [...current, ...readyRows.map((row) => row.line)]))} className="size-4 cursor-pointer accent-accent disabled:cursor-not-allowed" /></label></th><th className="px-3 py-3 font-bold">Line</th><th className="px-3 py-3 font-bold">Type</th><th className="px-3 py-3 font-bold">Amount</th><th className="px-3 py-3 font-bold">Category</th><th className="px-3 py-3 font-bold">Date</th><th className="px-3 py-3 font-bold">Description</th><th className="px-3 py-3 font-bold">Validation</th></tr>
                         </thead>
                         <tbody className="divide-y divide-border/60">
                           {csvPreview.rows.map((row) => <tr key={row.line} className={row.errors.length ? "bg-danger/5" : "hover:bg-background/45"}>
+                            <td className="accent-mark p-0"><label className="flex cursor-pointer justify-center p-3"><input type="checkbox" aria-label={`Select line ${row.line}`} checked={selectedLines.has(row.line)} disabled={csvImporting || !row.transaction} onChange={() => toggleImportRow(row.line)} className="size-4 cursor-pointer accent-accent disabled:cursor-not-allowed disabled:opacity-50" /></label></td>
                             <td className="px-3 py-3 tabular-nums text-muted">{row.line}</td>
-                            <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[11px] font-semibold capitalize ${row.transaction?.type === "income" ? "bg-current/10 text-cashflow-income" : row.transaction?.type === "expense" ? "bg-current/10 text-cashflow-expense" : "bg-danger/10 text-danger"}`}>{row.transaction?.type ?? (row.values.type || "—")}</span></td>
+                            <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[11px] font-semibold capitalize ${row.transaction?.type === "income" ? "bg-current/5 text-cashflow-income" : row.transaction?.type === "expense" ? "bg-current/5 text-cashflow-expense" : "bg-danger/10 text-danger"}`}>{row.transaction?.type ?? (row.values.type || "—")}</span></td>
                             <td className="px-3 py-3 font-semibold tabular-nums text-text">{row.transaction ? formatAmount(Number(row.transaction.amount)) : row.values.amount || "—"}</td>
                             <td className="max-w-52 truncate px-3 py-3 text-text">{row.values.category || "—"}</td>
                             <td className="whitespace-nowrap px-3 py-3 text-muted">{row.transaction?.transaction_date ?? (row.values.date || "—")}</td>
                             <td className="max-w-60 truncate px-3 py-3 text-muted">{row.values.description || "—"}</td>
-                            <td className="max-w-72 px-3 py-3">{row.errors.length ? <ul className="space-y-1 text-danger">{row.errors.map((error) => <li key={error}>{error}</li>)}</ul> : <span className="font-semibold text-accent">Ready</span>}</td>
+                            <td className="max-w-72 px-3 py-3">{row.errors.length ? <ul className="space-y-1 text-danger">{row.errors.map((error) => <li key={error}>{error}</li>)}</ul> : duplicateLines.has(row.line) ? <span className="font-semibold text-cashflow-warning">Possible duplicate</span> : <span className="font-semibold text-cashflow-income">Ready</span>}</td>
                           </tr>)}
                         </tbody>
                       </table>
@@ -1271,7 +1244,7 @@ export default function TransactionsPage() {
 
             <div className="flex flex-col-reverse gap-2 border-t border-border/70 p-4 sm:flex-row sm:justify-end sm:p-5">
               <button type="button" disabled={csvImporting} onClick={() => setShowImport(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-50">Cancel</button>
-              <button type="button" disabled={csvReading || csvImporting || !importableRows.length} onClick={() => { void submitCsvImport(); }} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{csvImporting ? "Importing…" : `Import ${importableRows.length} valid ${importableRows.length === 1 ? "transaction" : "transactions"}`}</button>
+              <button type="button" disabled={csvReading || csvImporting || !selectedRows.length} onClick={() => { void submitCsvImport(); }} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">{csvImporting ? "Importing…" : `Import ${selectedRows.length} selected`}</button>
             </div>
           </section>
         </div>
@@ -1333,7 +1306,7 @@ export default function TransactionsPage() {
             <p className="mt-2 text-sm leading-6 text-muted">This expense would bring {checkedBudget.category} spending{checkedBudget.is_shared ? ` in ${checkedBudget.group_name ?? "your shared group"}` : ""} to <strong className="text-text">{formatAmount(projectedSpend)}</strong>, which is <strong className="text-danger">{formatAmount(budgetExceededBy)} over</strong> {checkedBudget.is_shared ? "the group’s" : "your"} {formatAmount(Number(checkedBudget.monthly_limit))} monthly limit.</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" disabled={saving} onClick={() => setShowBudgetConfirm(false)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-60">Review expense</button>
-              <button type="button" disabled={saving} onClick={() => { void saveTransaction(undefined, true); }} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-60">{saving ? "Saving…" : "Continue and add"}</button>
+              <button type="button" disabled={saving} onClick={() => { void saveTransaction(undefined, true); }} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 disabled:opacity-60">{saving ? "Saving…" : "Continue and add"}</button>
             </div>
           </section>
         </div>
@@ -1346,16 +1319,18 @@ function OverviewCard({
   label,
   value,
   accent,
+  dimmed = false,
 }: {
   label: string;
   value: string;
   accent: string;
+  dimmed?: boolean;
 }) {
   return (
-    <article className="rounded-2xl border border-border bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md">
+    <div className={`flex min-w-0 items-center justify-between gap-3 px-5 py-3 transition-opacity ${dimmed ? "opacity-40" : ""}`}>
       <p className="text-sm text-muted">{label}</p>
-      <p className={`mt-2 text-xl font-bold ${accent}`}>{value}</p>
-    </article>
+      <p className={`truncate text-base font-semibold tabular-nums ${accent}`}>{value}</p>
+    </div>
   );
 }
 
@@ -1444,29 +1419,6 @@ function StyledSelect({
   );
 }
 
-function getCategoryChipStyle(category: string) {
-  const group = getCategoryGroup(category);
-  const colorByGroup: Record<string, string> = {
-    Home: "var(--color-category-1)",
-    Food: "var(--color-category-2)",
-    Transport: "var(--color-category-3)",
-    Personal: "var(--color-category-4)",
-    Leisure: "var(--color-category-5)",
-    Work: "var(--color-category-6)",
-    Investments: "var(--color-category-1)",
-    "Rental income": "var(--color-category-3)",
-    "Gifts & rewards": "var(--color-category-5)",
-    Other: "var(--color-category-6)",
-  };
-  const color = colorByGroup[group] ?? "var(--color-muted)";
-
-  return {
-    color,
-    borderColor: `color-mix(in srgb, ${color} 40%, transparent)`,
-    backgroundColor: `color-mix(in srgb, ${color} 12%, var(--color-background))`,
-  };
-}
-
 function LimitIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-4"><path d="M4 19V5M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/><path d="M16 7h3v3"/></svg>;
 }
@@ -1485,4 +1437,9 @@ function formatDate(value: string) {
     day: "numeric",
     year: "numeric",
   }).format(date);
+}
+
+function getDayLabel(date: string) {
+  const days = getDaysUntilDate(date);
+  return days === 0 ? "Today" : days === -1 ? "Yesterday" : formatDate(date);
 }

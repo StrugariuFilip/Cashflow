@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import CashFlowMark from "./CashFlowMark";
+import CashFlowName from "./CashFlowName";
 
 export default function StartupSplash() {
   const [leaving, setLeaving] = useState(false);
@@ -23,9 +24,9 @@ export default function StartupSplash() {
       <div className="startup-orbit startup-orbit-one" aria-hidden="true" />
       <div className="startup-orbit startup-orbit-two" aria-hidden="true" />
       <div className="startup-logo-lockup">
-        <CashFlowMark className="startup-logo-mark" size={88} />
+        <CashFlowMark className="startup-logo-mark" size={76} />
         <div className="startup-wordmark" aria-hidden="true">
-          <span>Cash</span><span className="startup-wordmark-flow">Flow</span>
+          <CashFlowName />
         </div>
       </div>
     </div>

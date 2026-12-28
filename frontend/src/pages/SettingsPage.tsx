@@ -40,7 +40,7 @@ const themes: {
   {
     id: GOLD_BLACK_THEME_ID,
     name: "Cherry Noir",
-    description: "Royal plum — violet, auriu, rose",
+    description: "Royal plum — violet, gold, rose",
     colors: ["#A46BFF", "#FFC46B", "#E4798F", "#c17e77"],
   },
 ];
@@ -113,12 +113,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <PageLayout>
-      <header className="mb-7">
-        <h1 className="text-3xl font-bold tracking-tight text-text">Settings</h1>
-        <p className="mt-1.5 text-sm text-muted">Make CashFlow feel like yours.</p>
-      </header>
-
+    <PageLayout title="Settings">
       <section className="min-w-0 rounded-[28px] border border-border/80 bg-surface p-4 sm:p-6">
         <div className="mb-4 flex items-end justify-between gap-3">
           <div>

@@ -222,11 +222,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <PageLayout>
-      <header className="mb-6">
-        <h1 className="text-3xl font-bold tracking-tight text-text">Profile</h1>
-        <p className="mt-1.5 text-sm text-muted">Manage your personal details and profile photo.</p>
-      </header>
+    <PageLayout title="Profile">
       {loading && <PageState kind="loading" title="Loading your profile" message="Fetching your account details…" />}
       {!loading && loadError && (
         <PageState

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import CashFlowMark from "../components/CashFlowMark";
+import CashFlowName from "../components/CashFlowName";
 import { API_URL } from "../lib/api";
 
 function getError(detail: unknown): string | null {
@@ -69,9 +70,9 @@ export default function ResetPasswordPage() {
       <section className="relative w-full max-w-md">
         <form onSubmit={submit} className="rounded-[2rem] border border-border/70 bg-surface/95 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">
           <div className="flex items-center gap-3">
-            <CashFlowMark size={38} />
+            <CashFlowMark size={36} />
             <div>
-              <p className="text-sm font-bold tracking-[0.2em] text-primary">CASHFLOW</p>
+              <p className="text-xl leading-6"><CashFlowName /></p>
               <p className="mt-0.5 text-[11px] text-muted">Secure account recovery</p>
             </div>
           </div>
