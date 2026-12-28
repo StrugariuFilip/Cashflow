@@ -186,7 +186,7 @@ function buildInsight(data: PetData | null, pathname: string): Insight {
     return {
       title: "Your month is quiet",
       message: nearGoal
-        ? `No expenses logged this month yet. “${nearGoal.title}” is at ${Math.round(nearGoal.progress_percentage)}% — a small top-up keeps it moving.`
+        ? `No expenses logged this month yet. “${nearGoal.title}” is at ${Math.floor(nearGoal.progress_percentage)}% — a small top-up keeps it moving.`
         : "No expenses logged this month yet. Add a transaction to keep your picture current.",
       action: nearGoal ? "Open goals" : "Add a transaction",
       to: nearGoal ? "/goals" : "/transactions?new=1",
@@ -215,7 +215,7 @@ function buildInsight(data: PetData | null, pathname: string): Insight {
     const remaining = Math.max(toNumber(nearGoal.target_amount) - toNumber(nearGoal.current_amount), 0);
     return {
       title: "Almost there",
-      message: `“${nearGoal.title}” is ${Math.round(nearGoal.progress_percentage)}% complete — only ${currency(remaining)} left.`,
+      message: `“${nearGoal.title}” is ${Math.floor(nearGoal.progress_percentage)}% complete — only ${currency(remaining)} left.`,
       action: "Add savings",
       to: "/goals",
     };
@@ -273,7 +273,7 @@ function answerQuestion(question: PetQuestion, data: PetData | null): PetAnswer 
     const completed = data.goals.length - active.length;
     if (active.length === 0) {
       return {
-        text: `All ${data.goals.length} of your savings goals are complete. Time to set a new target?`,
+        text: `${data.goals.length === 1 ? "Your savings goal is" : `All ${data.goals.length} of your savings goals are`} complete. Time to set a new target?`,
         action: { label: "Open goals", to: "/goals" },
       };
     }
@@ -281,7 +281,7 @@ function answerQuestion(question: PetQuestion, data: PetData | null): PetAnswer 
     const remaining = Math.max(toNumber(goal.target_amount) - toNumber(goal.current_amount), 0);
     const done = completed > 0 ? ` You also completed ${completed} ${completed === 1 ? "goal" : "goals"}.` : "";
     return {
-      text: `“${goal.title}” is at ${Math.round(goal.progress_percentage)}% — ${currency(remaining)} to go.${done}`,
+      text: `“${goal.title}” is at ${Math.floor(goal.progress_percentage)}% — ${currency(remaining)} to go.${done}`,
       action: { label: "Open goals", to: "/goals" },
     };
   }
@@ -298,7 +298,7 @@ function answerQuestion(question: PetQuestion, data: PetData | null): PetAnswer 
     .filter((group) => group.group_type === "savings" && !isGroupComplete(group))
     .sort((a, b) => b.progress_percentage - a.progress_percentage)[0];
   const details = [completed > 0 ? `${completed} completed` : "", over > 0 ? `${over} over limit` : ""].filter(Boolean).join(", ");
-  const next = nextSavings ? ` Closest savings goal: “${nextSavings.name}” at ${Math.round(nextSavings.progress_percentage)}%.` : "";
+  const next = nextSavings ? ` Closest savings goal: “${nextSavings.name}” at ${Math.floor(nextSavings.progress_percentage)}%.` : "";
   return {
     text: `You are in ${data.groups.length} shared ${data.groups.length === 1 ? "group" : "groups"}${details ? ` (${details})` : ""}.${next}`,
     action: { label: "Open shared plans", to: "/goals" },

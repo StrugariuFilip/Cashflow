@@ -15,6 +15,7 @@ from app.models.social import Friendship, SocialGroup, SocialGroupActivity, Soci
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.core.expense_categories import get_expense_category_group
+from app.core.progress import progress_percentage
 from app.schemas.social import (
     FriendProfileResponse,
     FriendRequestCreate,
@@ -303,7 +304,7 @@ def _group_response(group: SocialGroup, db: Session, *, detail: bool = False):
         Decimal("0.00"),
     )
     target = Decimal(group.target_amount)
-    progress = float(contributions / target * 100) if group.group_type == "savings" else float(spending / target * 100)
+    progress = progress_percentage(contributions if group.group_type == "savings" else spending, target)
     response = SocialGroupResponse(
         id=group.id,
         name=group.name,
@@ -313,7 +314,7 @@ def _group_response(group: SocialGroup, db: Session, *, detail: bool = False):
         category=group.category,
         total_contributed=Decimal(contributions),
         current_period_spending=Decimal(spending),
-        progress_percentage=round(min(progress, 100), 1),
+        progress_percentage=min(progress, 100.0),
         members=[
             SocialGroupMemberResponse(
                 user_id=user.id,

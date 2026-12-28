@@ -69,6 +69,8 @@ export function getProfileFrameAvatarClass(frameId?: string | null) {
 const STORAGE_PREFIX = "cashflow_rewards_preview_v1";
 const LEGACY_STORAGE_KEY = STORAGE_PREFIX;
 let lastCosmeticSyncKey = "";
+let loadedCosmeticsKey = "";
+let loadingCosmeticsKey = "";
 
 type StoredRewards = {
   points?: number;
@@ -200,15 +202,52 @@ export function getRewardCosmetics() {
   };
 }
 
+/** Fills the title and frame this browser does not know yet from the account, then syncs. */
+async function loadServerCosmetics(token: string, accountKey: string) {
+  if (loadingCosmeticsKey === accountKey) return;
+  loadingCosmeticsKey = accountKey;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/users/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return;
+    const profile = await response.json() as { equipped_title_id: string | null; equipped_profile_frame_id: string | null };
+    if (accountStorageKey() !== accountKey) return;
+    const local = getRewardCosmetics();
+    const titleId = local.equippedTitleId ? null : profile.equipped_title_id;
+    const frameId = local.equippedProfileFrameId ? null : profile.equipped_profile_frame_id;
+    if (titleId || frameId) {
+      const owned = [titleId, frameId].filter((id): id is string => Boolean(id));
+      localStorage.setItem(getRewardStorageKey(), JSON.stringify({
+        ...readStoredRewards(),
+        unlockedRewards: [...new Set([...local.unlockedRewardIds, ...owned])],
+        equippedTitleId: local.equippedTitleId ?? titleId,
+        equippedProfileFrameId: local.equippedProfileFrameId ?? frameId,
+      }));
+      window.dispatchEvent(new Event(REWARDS_UPDATED_EVENT));
+    }
+    loadedCosmeticsKey = accountKey;
+    syncRewardCosmetics();
+  } catch {
+    // Not loaded, so nothing is synced; the next sync tries again.
+  } finally {
+    if (loadingCosmeticsKey === accountKey) loadingCosmeticsKey = "";
+  }
+}
+
 export function syncRewardCosmetics() {
   const token = getToken();
   if (!token) return;
+  const accountKey = accountStorageKey();
+  // A new browser has nothing equipped; syncing that would erase the title and frame on the server.
+  if (loadedCosmeticsKey !== accountKey) {
+    void loadServerCosmetics(token, accountKey);
+    return;
+  }
   const cosmetics = getRewardCosmetics();
   const body = {
     equipped_title_id: cosmetics.equippedTitleId,
     equipped_profile_frame_id: cosmetics.equippedProfileFrameId,
   };
-  const syncKey = `${accountStorageKey()}:${JSON.stringify(body)}`;
+  const syncKey = `${accountKey}:${JSON.stringify(body)}`;
   if (syncKey === lastCosmeticSyncKey) return;
   lastCosmeticSyncKey = syncKey;
   void fetch(`${API_URL}/api/v1/users/me/cosmetics`, {

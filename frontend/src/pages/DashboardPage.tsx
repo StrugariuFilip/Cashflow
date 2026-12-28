@@ -181,9 +181,9 @@ function AmountBar({ label, amount, target, isLimit = false }: { label: string; 
     <div>
       <div className="flex items-baseline justify-between gap-3 text-base text-text">
         <span className="min-w-0 truncate">{label}</span>
-        <span className={`shrink-0 tabular-nums ${over ? "font-semibold text-danger" : ""}`}>{over && <span className="sr-only">Over limit: </span>}{shortAmount.format(amount)} / {shortAmount.format(target)}</span>
+        <span className={`shrink-0 tabular-nums ${over ? "font-semibold text-cashflow-expense" : ""}`}>{over && <span className="sr-only">Over limit: </span>}{shortAmount.format(amount)} / {shortAmount.format(target)}</span>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border/60"><div className={`h-full rounded-full ${over ? "bg-danger" : "accent-mark bg-accent"}`} style={{ width: `${target > 0 ? Math.min(100, amount / target * 100) : 0}%` }} /></div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-border/60"><div className={`h-full rounded-full ${over ? "bg-cashflow-expense" : "accent-mark bg-accent"}`} style={{ width: `${target > 0 ? Math.min(100, amount / target * 100) : 0}%` }} /></div>
     </div>
   );
 }
@@ -534,7 +534,7 @@ export default function DashboardPage() {
             </article>
 
             <article className="min-w-0 self-start rounded-3xl bg-surface p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">Recent transactions</h2><Link to="/transactions" className="view-all-link text-base text-accent hover:underline">View all</Link></div>
+              <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">Recent transactions</h2><Link to="/transactions" className="text-base text-accent hover:underline">View all</Link></div>
               {transactions.length === 0 ? <PageState kind="empty" title="No recent transactions" message="Add a transaction and it will appear in your activity feed." compact className="mt-4" /> : <ul className="mt-2 divide-y divide-border">
                 {[...transactions].sort((a, b) => b.transaction_date.localeCompare(a.transaction_date) || b.id - a.id).slice(0, 5).map((transaction) => (
                   <li key={transaction.id} className="flex items-center gap-4 py-3.5">
@@ -547,11 +547,11 @@ export default function DashboardPage() {
             </article>
 
             <article className="min-w-0 self-start rounded-3xl bg-surface p-5 sm:p-7">
-              <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">Monthly budget</h2>{budgets.length > 0 && <Link to="/goals" aria-label="View all budgets" className="view-all-link text-base text-accent hover:underline">View all</Link>}</div>
+              <div className="flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">Monthly budget</h2>{budgets.length > 0 && <Link to="/goals" aria-label="View all budgets" className="text-base text-accent hover:underline">View all</Link>}</div>
               {budgets.length === 0 ? <PageState kind="empty" title="No budgets yet" message="Set a monthly category limit to track spending here." actionLabel="Set a budget" onAction={() => navigate("/goals")} compact className="mt-4" /> : <div className="mt-3 space-y-5">
                 {budgets.slice(0, 3).map((budget) => <AmountBar key={budget.id} label={`${formatCategory(budget.category)}${budget.is_shared ? ` · ${budget.group_name}` : ""}`} amount={Number(budget.spent_amount) || 0} target={Number(budget.monthly_limit) || 0} isLimit />)}
               </div>}
-              <div className="mt-9 flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">{goals.length > 1 ? "Savings goals" : "Savings goal"}</h2>{goals.length > 0 && <Link to="/goals" aria-label="View all savings goals" className="view-all-link text-base text-accent hover:underline">View all</Link>}</div>
+              <div className="mt-9 flex items-center justify-between gap-3"><h2 className="text-xl font-semibold text-text">{goals.length > 1 ? "Savings goals" : "Savings goal"}</h2>{goals.length > 0 && <Link to="/goals" aria-label="View all savings goals" className="text-base text-accent hover:underline">View all</Link>}</div>
               {goals.length === 0 ? <PageState kind="empty" title="No savings goals yet" message="Create a goal and track your progress here." actionLabel="Add a goal" onAction={() => navigate("/goals")} compact className="mt-4" /> : <div className="mt-3 space-y-5">
                 {goals.slice(0, 3).map((goal) => <AmountBar key={goal.id} label={goal.title} amount={Number(goal.current_amount) || 0} target={Number(goal.target_amount) || 0} />)}
               </div>}

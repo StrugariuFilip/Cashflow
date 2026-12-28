@@ -489,7 +489,7 @@ export default function FriendsPage() {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button type="button" disabled={busy} onClick={() => void respondToGroupInvite(invite.id, false)} className="cursor-pointer rounded-xl border border-border px-3 py-2 text-xs font-semibold text-muted transition hover:border-danger/40 hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50">Decline</button>
-                    <button type="button" disabled={busy} onClick={() => void respondToGroupInvite(invite.id, true)} className="cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-background transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Join group</button>
+                    <button type="button" disabled={busy} onClick={() => void respondToGroupInvite(invite.id, true)} className="cursor-pointer rounded-xl bg-accent px-3.5 py-2 text-xs font-semibold text-white transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50">Join group</button>
                   </div>
                 </div>
               ))}
@@ -544,16 +544,16 @@ export default function FriendsPage() {
                 ) : (
                   <div className="mt-3 divide-y divide-border/60">
                     {friends.map((friend) => (
-                      <div key={friend.user_id} className="community-person-row">
+                      <div key={friend.user_id} className="community-person-row flex-wrap sm:flex-nowrap">
                         <CommunityAvatar name={`${friend.first_name} ${friend.last_name}`} image={friend.avatar_data} frameId={friend.equipped_profile_frame_id} />
-                        <div className="min-w-0 flex-1">
+                        <div className="min-w-0 flex-1 max-sm:basis-3/5">
                           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="truncate text-sm font-semibold text-text">{friend.first_name} {friend.last_name}</span>
                             <TitleBadge titleId={friend.equipped_title_id} />
                           </div>
                           <p className="mt-0.5 text-[11px] text-muted">Friends since {shortDate(friend.since)}</p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="ml-auto flex shrink-0 items-center gap-1.5">
                           <button type="button" disabled={busy} onClick={() => void openFriendProfile(friend.user_id)} className="cursor-pointer rounded-xl border border-border px-3 py-2 text-xs font-semibold text-muted transition hover:border-accent/40 hover:bg-accent/5 hover:text-accent disabled:opacity-50">View profile</button>
                           <button type="button" disabled={busy} onClick={() => void removeFriend(friend.user_id)} aria-label={`Remove ${friend.first_name} ${friend.last_name}`} title="Remove friend" className="cursor-pointer rounded-xl border border-border px-2.5 py-2 text-xs text-muted transition hover:border-danger/40 hover:bg-danger/10 hover:text-danger disabled:opacity-50"><TrashIcon /></button>
                         </div>
@@ -615,7 +615,7 @@ export default function FriendsPage() {
                       </div>
                     )}
                   </div>
-                  <button type="submit" disabled={busy || (groupType === "spending" && !groupCategory)} className="w-full cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-background shadow-lg shadow-accent/15 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">Create shared group</button>
+                  <button type="submit" disabled={busy || (groupType === "spending" && !groupCategory)} className="w-full cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/15 transition hover:-translate-y-0.5 hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0">Create shared group</button>
                 </form>
               </section>
             </div>
@@ -649,15 +649,15 @@ export default function FriendsPage() {
                                   </span>
                                 </span>
                                 <span className={`plan-status shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-bold tabular-nums ${complete ? "plan-status-complete" : overLimit ? "plan-status-over" : "border-accent/25 bg-accent/10 text-accent"}`}>
-                                  {complete ? <><GoalCheckIcon /> Completed</> : overLimit ? "Over limit" : `${Math.round(group.progress_percentage)}%`}
+                                  {complete ? <><GoalCheckIcon /> Completed</> : overLimit ? "Over limit" : `${Math.floor(group.progress_percentage)}%`}
                                 </span>
                               </span>
                               <span className="mt-4 flex items-end justify-between gap-3">
                                 <span className="text-lg font-bold tabular-nums text-text">{amount(current)} <span className="text-xs font-medium text-muted">/ {amount(group.target_amount)}</span></span>
                                 <span className="text-[11px] text-muted">{isSavings ? "saved toward goal" : "spent this month"}</span>
                               </span>
-                              <span className="progress-track mt-2.5 block h-2.5 overflow-hidden rounded-full bg-surface" style={{ "--progress-fill": complete ? "var(--color-accent)" : overLimit ? "var(--color-danger)" : isSavings ? "var(--color-accent)" : "var(--color-primary)" } as CSSProperties}>
-                                <span className="progress-track-fill block h-full rounded-full transition-[width] duration-500" style={{ width: `${progress}%`, background: complete ? "var(--color-accent)" : overLimit ? "var(--color-danger)" : isSavings ? "var(--color-accent)" : "var(--color-primary)" }} />
+                              <span className="progress-track mt-2.5 block h-2.5 overflow-hidden rounded-full bg-surface" style={{ "--progress-fill": complete ? "var(--color-accent)" : overLimit ? "var(--color-expense)" : isSavings ? "var(--color-accent)" : "var(--color-primary)" } as CSSProperties}>
+                                <span className="progress-track-fill block h-full rounded-full transition-[width] duration-500" style={{ width: `${progress}%`, background: complete ? "var(--color-accent)" : overLimit ? "var(--color-expense)" : isSavings ? "var(--color-accent)" : "var(--color-primary)" }} />
                               </span>
                             </button>
                             <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
@@ -685,7 +685,7 @@ export default function FriendsPage() {
                       <div className="min-w-0">
                         <p className="text-xs text-muted">{activeGroup.group_type === "savings" ? "Savings group" : `Monthly ${activeGroup.category ?? "spending"} limit`}</p>
                         <h2 className="mt-1 truncate text-xl font-bold text-text">{activeGroup.name}</h2>
-                        <p className="mt-1 text-xs leading-5 text-muted">{activeGroup.description || `${activeGroup.members.length} members`} · Created by {activeGroup.members.find((member) => member.role === "owner")?.first_name ?? "a member"} {activeGroup.members.find((member) => member.role === "owner")?.last_name ?? ""}</p>
+                        <p className="mt-1 text-xs leading-5 text-muted">{activeGroup.description || `${activeGroup.members.length} ${activeGroup.members.length === 1 ? "member" : "members"}`} · Created by {activeGroup.members.find((member) => member.role === "owner")?.first_name ?? "a member"} {activeGroup.members.find((member) => member.role === "owner")?.last_name ?? ""}</p>
                       </div>
                     </div>
                     <button type="button" onClick={() => { setActiveGroup(null); closeGroupMemberProfile(); }} aria-label="Close group details" className="cursor-pointer rounded-xl border border-border px-2.5 py-2 text-xs text-muted transition hover:border-accent/40 hover:text-text">Close</button>
@@ -697,13 +697,13 @@ export default function FriendsPage() {
                         <p className="text-xs text-muted">{groupDetailLabel}</p>
                         <p className="mt-1 text-2xl font-bold tabular-nums text-text">{amount(groupDetailTotal ?? 0)}</p>
                       </div>
-                      <p className="text-right text-xs text-muted">of {amount(activeGroup.target_amount)}<br /><span className={`text-sm font-bold tabular-nums ${activeOverLimit ? "text-danger" : "text-accent"}`}>{Math.round(activeGroup.progress_percentage)}%</span></p>
+                      <p className="text-right text-xs text-muted">of {amount(activeGroup.target_amount)}<br /><span className={`text-sm font-bold tabular-nums ${activeOverLimit ? "text-cashflow-expense" : "text-accent"}`}>{Math.floor(activeGroup.progress_percentage)}%</span></p>
                     </div>
-                    <div className="progress-track mt-3 h-2.5 overflow-hidden rounded-full bg-surface" style={{ "--progress-fill": activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-danger)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" } as CSSProperties}>
-                      <div className="progress-track-fill h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(activeGroup.progress_percentage, 100))}%`, background: activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-danger)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" }} />
+                    <div className="progress-track mt-3 h-2.5 overflow-hidden rounded-full bg-surface" style={{ "--progress-fill": activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-expense)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" } as CSSProperties}>
+                      <div className="progress-track-fill h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(activeGroup.progress_percentage, 100))}%`, background: activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-expense)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" }} />
                     </div>
                     {activeComplete && <p className="plan-completed-badge mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><GoalCheckIcon /> Group goal completed</p>}
-                    {activeOverLimit && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3 py-2 text-xs font-semibold text-danger">This group passed its monthly limit.</p>}
+                    {activeOverLimit && <p className="mt-3 inline-flex items-center gap-2 rounded-xl border border-current/30 bg-current/5 px-3 py-2 text-xs font-semibold text-cashflow-expense">This group passed its monthly limit.</p>}
                   </div>
 
                   <div className="mt-4 flex flex-wrap gap-2">
@@ -742,7 +742,7 @@ export default function FriendsPage() {
                         <CommunityAvatar name={`${groupMemberProfile.first_name} ${groupMemberProfile.last_name}`} image={groupMemberProfile.avatar_data} frameId={groupMemberProfile.equipped_profile_frame_id} large />
                         <div className="min-w-0 flex-1">
                           <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-text">{groupMemberProfile.first_name} {groupMemberProfile.last_name}<TitleBadge titleId={groupMemberProfile.equipped_title_id} /></p>
-                          <p className="mt-1 text-xs text-muted">{groupMemberProfile.transaction_count} transactions · {groupMemberProfile.savings_entry_count} savings entries · Saved {amount(groupMemberProfile.total_savings)} · Spent {amount(groupMemberProfile.total_spending)}</p>
+                          <p className="mt-1 text-xs text-muted">{groupMemberProfile.transaction_count} {groupMemberProfile.transaction_count === 1 ? "transaction" : "transactions"} · {groupMemberProfile.savings_entry_count} savings {groupMemberProfile.savings_entry_count === 1 ? "entry" : "entries"} · Saved {amount(groupMemberProfile.total_savings)} · Spent {amount(groupMemberProfile.total_spending)}</p>
                         </div>
                         <button type="button" onClick={closeGroupMemberProfile} aria-label="Close group member profile" className="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted transition hover:border-accent/40 hover:text-text">Close</button>
                       </div>
@@ -771,7 +771,7 @@ export default function FriendsPage() {
                     {activeGroup.activities.length === 0 ? (
                       <p className="mt-2 rounded-xl border border-dashed border-border/70 bg-background/35 px-3 py-3 text-xs text-muted">{activeGroup.group_type === "savings" ? "No contributions yet. Add the first one above." : "No member expenses in this category this month."}</p>
                     ) : (
-                      <ul className="themed-scrollbar shared-history-list mt-2.5 divide-y divide-border/50 overflow-y-auto">
+                      <ul className="themed-scrollbar shared-history-list mt-2.5 max-h-62 divide-y divide-border/50 overflow-y-auto">
                         {activeGroup.activities.map((activity) => {
                           const titleName = getRewardTitleName(activity.equipped_title_id);
                           const note = activity.description || (activity.activity_type === "contribution" ? "Saved" : "Spent");

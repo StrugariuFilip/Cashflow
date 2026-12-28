@@ -363,7 +363,8 @@ export default function PageLayout({ title, actions, children }: { title: string
         </button>
       </aside>
 
-      <section className="min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6">
+      {/* Flow floats over the bottom corner, so the page ends above it. */}
+      <section className={`min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6 ${petEnabled ? "pb-20 sm:pb-24 lg:pb-24" : ""}`}>
         <div className="mx-auto max-w-[1500px]">
           <header className={`relative mb-6 flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-surface px-4 py-4 text-center shadow-sm sm:flex-row sm:justify-between sm:gap-4 sm:px-5 sm:py-3 sm:text-left ${notificationsOpen ? "z-[130]" : "z-10"}`}>
             <div className="min-w-0 max-w-full sm:min-w-[170px]">

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db
 from app.core.expense_categories import get_expense_category_group
+from app.core.progress import progress_percentage
 from app.models.category_budget import CategoryBudget
 from app.models.savings_goal import SavingsGoal
 from app.models.savings_contribution import SavingsContribution
@@ -43,7 +44,6 @@ def commit_or_raise(db: Session, message: str) -> None:
 def _goal_response(goal: SavingsGoal, db: Session) -> SavingsGoalResponse:
     target = Decimal(goal.target_amount)
     saved = Decimal(goal.current_amount)
-    progress = min(float(saved / target * 100), 100.0)
     return SavingsGoalResponse(
         id=goal.id,
         title=goal.title,
@@ -51,7 +51,7 @@ def _goal_response(goal: SavingsGoal, db: Session) -> SavingsGoalResponse:
         current_amount=saved,
         target_date=goal.target_date,
         created_at=goal.created_at,
-        progress_percentage=round(progress, 1),
+        progress_percentage=min(progress_percentage(saved, target), 100.0),
         contributions=[
             SavingsContributionResponse.model_validate(item)
             for item in db.query(SavingsContribution)
@@ -197,7 +197,7 @@ def _budget_responses(budgets: list[CategoryBudget], db: Session, user_id: int, 
                 monthly_limit=limit,
                 spent_amount=spent,
                 remaining_amount=limit - spent,
-                progress_percentage=round(float(spent / limit * 100), 1),
+                progress_percentage=progress_percentage(spent, limit),
                 month=month_label,
             )
         )
@@ -236,7 +236,7 @@ def _budget_responses(budgets: list[CategoryBudget], db: Session, user_id: int, 
                 monthly_limit=limit,
                 spent_amount=spent,
                 remaining_amount=limit - spent,
-                progress_percentage=round(float(spent / limit * 100), 1),
+                progress_percentage=progress_percentage(spent, limit),
                 month=month_label,
                 is_shared=True,
                 group_id=group.id,

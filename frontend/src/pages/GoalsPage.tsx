@@ -72,6 +72,9 @@ export default function GoalsPage() {
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [budgets, setBudgets] = useState<CategoryBudget[]>([]);
   const [sharedPlans, setSharedPlans] = useState<SharedPlan[]>([]);
+  const [sharedPlansFailed, setSharedPlansFailed] = useState(false);
+  const [activityOpen, setActivityOpen] = useState(false);
+  const [openHistoryIds, setOpenHistoryIds] = useState<number[]>([]);
   const [sharedContributionAmounts, setSharedContributionAmounts] = useState<Record<number, string>>({});
   const [sharedContributionNotes, setSharedContributionNotes] = useState<Record<number, string>>({});
   const [savingSharedPlanId, setSavingSharedPlanId] = useState<number | null>(null);
@@ -104,11 +107,12 @@ export default function GoalsPage() {
     const [goalData, budgetData, sharedPlanData] = await Promise.all([
       apiRequest<SavingsGoal[]>("/goals"),
       apiRequest<CategoryBudget[]>("/budgets"),
-      apiRequest<Omit<SharedPlan, "activities">[]>("/social/groups").then(async (plans) => Promise.all(plans.map((plan) => apiRequest<SharedPlan>(`/social/groups/${plan.id}`)))).catch(() => []),
+      apiRequest<Omit<SharedPlan, "activities">[]>("/social/groups").then(async (plans) => Promise.all(plans.map((plan) => apiRequest<SharedPlan>(`/social/groups/${plan.id}`)))).catch(() => null),
     ]);
     setGoals(goalData);
     setBudgets(budgetData);
-    setSharedPlans(sharedPlanData);
+    setSharedPlans(sharedPlanData ?? []);
+    setSharedPlansFailed(!sharedPlanData);
     if (goalData.length > 0) markRewardActionClaimed("first-goal-created");
     if (budgetData.some((budget) => !budget.is_shared)) markRewardActionClaimed("first-budget-created");
   }, []);
@@ -318,6 +322,10 @@ export default function GoalsPage() {
     }
   }
 
+  const savingsActivity = goals.flatMap((goal) => goal.contributions.map((item) => ({ ...item, goalTitle: goal.title })))
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  // Group limits have their own card under shared plans.
+  const personalBudgets = budgets.filter((budget) => !budget.is_shared);
   const monthLabel = budgets[0]?.month
     ? new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(`${budgets[0].month}-01T12:00:00`))
     : new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date());
@@ -336,94 +344,150 @@ export default function GoalsPage() {
 
       {!loading && !loadError && (
         <div className="space-y-10">
-          <section>
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-text">Savings goals</h2>
-                <p className="mt-1 text-sm text-muted">Track a target and add progress when you set money aside.</p>
-              </div>
-              {goals.length > 0 && <span className="rounded-full border border-accent/20 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">{goals.length} {goals.length === 1 ? "goal" : "goals"}</span>}
-            </div>
+          <div className="grid items-start gap-x-5 gap-y-10 lg:grid-cols-2">
+            <section className="min-w-0">
+              <h2 className="mb-4 text-xl font-bold text-text">Savings goals</h2>
 
-            {goals.length === 0 ? (
-              <PageState kind="empty" title="Start with one goal" message="A small target makes it easier to see your progress. Create a goal for a trip, a purchase, or your emergency fund." compact />
-            ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {goals.map((goal) => {
-                  const complete = goal.progress_percentage >= 100;
-                  const progress = Math.min(goal.progress_percentage, 100);
-                  const daysRemaining = goal.target_date ? getDaysUntilDate(goal.target_date, clock) : null;
-                  const remindersEnabled = goalReminderSettings[String(goal.id)] !== false;
-                  return (
-                    <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-surface" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
-                      <div className="relative">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent" aria-hidden="true"><GoalIcon /></span>
-                            <div className="min-w-0">
-                              <h3 className="truncate text-base font-bold text-text">{goal.title}</h3>
-                              <p className="mt-1 text-xs text-muted">{goal.target_date ? `Target date · ${formatDate(goal.target_date)}` : "No target date"}</p>
-                            </div>
-                          </div>
-                          <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "accent-mark border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
-                        </div>
-
-                        <div className="mt-6 flex items-end justify-between gap-3">
-                          <p className="text-2xl font-bold tabular-nums text-text">{formatAmount(goal.current_amount)} <span className="text-sm font-medium text-muted">/ {formatAmount(goal.target_amount)}</span></p>
-                          <p className="accent-mark text-sm font-bold tabular-nums text-accent">{Math.round(goal.progress_percentage)}%</p>
-                        </div>
-                        <ProgressTrack percentage={progress} label={`${goal.title} savings progress`} color="accent" />
-                        {complete && <p className="accent-mark mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
-                        {!complete && (
-                          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/55 px-3.5 py-3">
-                            <div className="flex min-w-0 items-center gap-2.5">
-                              <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7 ? "bg-primary/12 text-primary" : "bg-accent/10 text-accent"}`} aria-hidden="true"><CalendarClockIcon /></span>
+              {goals.length === 0 ? (
+                <PageState kind="empty" title="Start with one goal" message="A small target makes it easier to see your progress. Create a goal for a trip, a purchase, or your emergency fund." compact />
+              ) : (
+                <div className="grid gap-4">
+                  {goals.map((goal) => {
+                    const complete = goal.progress_percentage >= 100;
+                    const progress = Math.min(goal.progress_percentage, 100);
+                    const daysRemaining = goal.target_date ? getDaysUntilDate(goal.target_date, clock) : null;
+                    const remindersEnabled = goalReminderSettings[String(goal.id)] !== false;
+                    return (
+                      <article key={goal.id} className={`group relative overflow-hidden rounded-[24px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "border-accent/55 bg-surface" : "border-border/70 bg-surface hover:border-accent/35 hover:shadow-black/10"}`}>
+                        <div className="relative">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="flex min-w-0 items-center gap-3">
+                              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl border border-accent/20 bg-accent/10 text-accent" aria-hidden="true"><GoalIcon /></span>
                               <div className="min-w-0">
-                                <p className="text-xs font-semibold text-text">{daysRemaining === null ? "Add a target date for a countdown" : formatDaysRemaining(daysRemaining)}</p>
-                                <p className="mt-0.5 text-[10px] leading-4 text-muted">Reminders at 1 month, 1 week, and 3 days</p>
+                                <h3 className="truncate text-base font-bold text-text">{goal.title}</h3>
+                                <p className="mt-1 text-xs text-muted">{goal.target_date ? `Target date · ${formatDate(goal.target_date)}` : "No target date"}</p>
                               </div>
                             </div>
-                            <button
-                              type="button"
-                              role="switch"
-                              aria-checked={remindersEnabled}
-                              aria-label={`${remindersEnabled ? "Turn off" : "Turn on"} deadline reminders for ${goal.title}`}
-                              onClick={() => {
-                                const next = { ...goalReminderSettings, [String(goal.id)]: !remindersEnabled };
-                                setGoalReminderSettings(next);
-                                saveGoalDeadlineReminderSettings(next);
-                              }}
-                              className={`reminder-switch relative h-7 w-12 shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${remindersEnabled ? "border-accent bg-accent" : "border-border bg-surface"}`}
-                            >
-                              <span className={`block size-[18px] rounded-full bg-white shadow transition-transform ${remindersEnabled ? "translate-x-5" : "translate-x-0"}`} />
-                            </button>
+                            <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${complete ? "accent-mark border-accent/35 bg-accent/15 text-accent" : "border-border bg-background/70 text-muted"}`}>{complete && <GoalCompletedIcon />} {complete ? "Completed" : "In progress"}</span>
                           </div>
-                        )}
-                        <div className="mt-5 flex flex-wrap justify-between gap-2">
-                          {complete ? <span className="rounded-xl border border-chart-3/25 bg-chart-3/10 px-3.5 py-2.5 text-sm font-semibold text-chart-3">Target achieved</span> : <button type="button" onClick={() => { setActiveGoal(goal); setContribution(""); setContributionDescription(""); setDialog("contribution"); }} className="cursor-pointer rounded-xl bg-accent/10 px-3.5 py-2.5 text-sm font-semibold text-accent transition duration-200 hover:-translate-y-0.5 hover:bg-accent/20 hover:shadow-md hover:shadow-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Add savings</button>}
-                          <div className="flex gap-2">
-                            <button type="button" onClick={() => openEditGoal(goal)} className="cursor-pointer rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent">Edit</button>
-                            <button type="button" onClick={() => setPendingDelete({ kind: "goal", id: goal.id, label: goal.title })} className="cursor-pointer rounded-xl border border-danger/25 px-3.5 py-2.5 text-sm font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Delete</button>
+
+                          <div className="mt-6 flex items-end justify-between gap-3">
+                            <p className="text-2xl font-bold tabular-nums text-cashflow-income">{formatAmount(goal.current_amount)} <span className="text-sm font-medium text-muted">/ {formatAmount(goal.target_amount)}</span></p>
+                            <p className="accent-mark text-sm font-bold tabular-nums text-accent">{Math.floor(goal.progress_percentage)}%</p>
+                          </div>
+                          <ProgressTrack percentage={progress} label={`${goal.title} savings progress`} color="accent" />
+                          {complete && <p className="accent-mark mt-3 inline-flex items-center gap-2 rounded-xl border border-accent/20 bg-accent/10 px-3 py-2 text-xs font-semibold text-accent"><GoalCompletedIcon /> Goal reached</p>}
+                          {!complete && (
+                            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-border/60 bg-background/55 px-3.5 py-3">
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 7 ? "bg-primary/12 text-primary" : "bg-accent/10 text-accent"}`} aria-hidden="true"><CalendarClockIcon /></span>
+                                <div className="min-w-0">
+                                  <p className="text-xs font-semibold text-text">{daysRemaining === null ? "Add a target date for a countdown" : formatDaysRemaining(daysRemaining)}</p>
+                                  <p className="mt-0.5 text-xs text-muted">Reminders at 1 month, 1 week, and 3 days</p>
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                role="switch"
+                                aria-checked={remindersEnabled}
+                                aria-label={`${remindersEnabled ? "Turn off" : "Turn on"} deadline reminders for ${goal.title}`}
+                                onClick={() => {
+                                  const next = { ...goalReminderSettings, [String(goal.id)]: !remindersEnabled };
+                                  setGoalReminderSettings(next);
+                                  saveGoalDeadlineReminderSettings(next);
+                                }}
+                                className={`reminder-switch relative h-7 w-12 shrink-0 cursor-pointer rounded-full border p-1 transition-colors ${remindersEnabled ? "border-accent bg-accent" : "border-border bg-surface"}`}
+                              >
+                                <span className={`block size-[18px] rounded-full bg-white shadow transition-transform ${remindersEnabled ? "translate-x-5" : "translate-x-0"}`} />
+                              </button>
+                            </div>
+                          )}
+                          <div className="mt-5 flex flex-wrap justify-between gap-2">
+                            {complete ? <span className="rounded-xl border border-chart-3/25 bg-chart-3/10 px-3.5 py-2.5 text-sm font-semibold text-chart-3">Target achieved</span> : <button type="button" onClick={() => { setActiveGoal(goal); setContribution(""); setContributionDescription(""); setDialog("contribution"); }} className="cursor-pointer rounded-xl bg-accent/10 px-3.5 py-2.5 text-sm font-semibold text-accent transition duration-200 hover:-translate-y-0.5 hover:bg-accent/20 hover:shadow-md hover:shadow-accent/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Add savings</button>}
+                            <div className="flex gap-2">
+                              <button type="button" onClick={() => openEditGoal(goal)} className="cursor-pointer rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent">Edit</button>
+                              <button type="button" onClick={() => setPendingDelete({ kind: "goal", id: goal.id, label: goal.title })} className="cursor-pointer rounded-xl border border-danger/25 px-3.5 py-2.5 text-sm font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Delete</button>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            <section className="min-w-0">
+              <h2 className="mb-4 text-xl font-bold text-text">Monthly limits</h2>
+
+              {personalBudgets.length === 0 ? (
+                <PageState kind="empty" title="No spending limits yet" message="Set a monthly limit for a category. CashFlow will compare it with your expense transactions." compact />
+              ) : (
+                <div className="grid gap-4">
+                  {personalBudgets.map((budget) => {
+                    const percent = Math.max(budget.progress_percentage, 0);
+                    const barWidth = Math.min(percent, 100);
+                    const over = Number(budget.remaining_amount) < 0;
+                    const close = percent >= 80;
+                    const tone = over ? "text-cashflow-expense" : close ? "text-primary" : "accent-mark text-accent";
+                    return (
+                      <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg sm:p-6">
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <p className="text-xs text-muted">{monthLabel}</p>
+                            <h3 className="mt-1 text-lg font-bold text-text">{budget.category}</h3>
+                          </div>
+                          <span className={`rounded-full border px-2.5 py-1 text-xs font-bold ${over ? "border-current/25 bg-current/5 text-cashflow-expense" : close ? "border-primary/20 bg-primary/10 text-primary" : "accent-mark border-accent/20 bg-accent/10 text-accent"}`}>
+                            {over ? "Over limit" : close ? "Near limit" : "On track"}
+                          </span>
+                        </div>
+                        <div className="mt-5 flex items-baseline justify-between gap-2">
+                          <p className="text-xl font-bold tabular-nums text-text">{formatAmount(budget.spent_amount)} <span className="text-xs font-medium text-muted">spent</span></p>
+                          <p className="text-xs text-muted">of {formatAmount(budget.monthly_limit)}</p>
+                        </div>
+                        <ProgressTrack percentage={barWidth} label={`${budget.category} monthly limit`} color={over ? "over" : close ? "primary" : "accent"} />
+                        <div className="mt-2 flex items-center justify-between text-xs">
+                          <span className={tone}>{Math.floor(percent)}% used</span>
+                          <span className={over ? "text-cashflow-expense" : "text-muted"}>
+                            {formatAmount(Math.abs(Number(budget.remaining_amount)))} {over ? "over" : "left"}
+                          </span>
+                        </div>
+                        <div className="mt-4 flex justify-end gap-2 border-t border-border/60 pt-3">
+                          <button type="button" onClick={() => openEditBudget(budget)} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-muted transition hover:bg-background hover:text-text">Edit limit</button>
+                          <button type="button" onClick={() => setPendingDelete({ kind: "budget", id: budget.id, label: `${budget.category} monthly limit` })} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Remove</button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <section className="border-t border-border/70 pt-8">
+            <h2 className="mb-4 text-xl font-bold text-text">Savings activity</h2>
+            {savingsActivity.length > 0 ? <>
+              <div className="overflow-hidden rounded-[22px] border border-border/70 bg-surface">
+                <ul className="divide-y divide-border/60">
+                  {(activityOpen ? savingsActivity : savingsActivity.slice(0, 3)).map((item) => <SavingsActivityRow key={item.id} item={item} goalTitle={item.goalTitle} />)}
+                </ul>
+              </div>
+              {savingsActivity.length > 3 && <button type="button" aria-expanded={activityOpen} aria-label={`${activityOpen ? "Show less" : "Show all"} savings activity`} onClick={() => setActivityOpen(!activityOpen)} className="mt-2 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold text-muted transition hover:text-text">{activityOpen ? "Show less" : "Show all"}</button>}
+            </> : (
+              <div className="rounded-[22px] border border-dashed border-border bg-surface/60 px-5 py-8 text-center">
+                <p className="text-sm font-semibold text-text">No savings contributions yet</p>
+                <p className="mt-1 text-sm text-muted">Use “Add savings” on a goal to record your first step.</p>
               </div>
             )}
           </section>
 
           <section className="border-t border-border/70 pt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-text">Friends’ shared plans</h2>
-                <p className="mt-1 text-sm text-muted">Group savings goals and spending limits you share with friends.</p>
-              </div>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-text">Friends’ shared plans</h2>
               <a href="/friends" className="rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent">Manage groups</a>
             </div>
             {sharedPlans.length === 0 ? (
-              <div className="rounded-[22px] border border-dashed border-border bg-surface/60 px-5 py-6 text-sm text-muted">Shared plans you create or join will also appear here.</div>
+              <div className="rounded-[22px] border border-dashed border-border bg-surface/60 px-5 py-6 text-sm text-muted">{sharedPlansFailed ? "Shared plans could not be loaded. Refresh the page to try again." : "Shared plans you create or join will also appear here."}</div>
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 {sharedPlans.map((plan) => {
@@ -433,29 +497,27 @@ export default function GoalsPage() {
                   const overLimit = !isSavings && Number(current) > Number(plan.target_amount);
                   const complete = isSavings && Number(current) >= Number(plan.target_amount);
                   const creator = plan.members.find((member) => member.role === "owner");
+                  const historyOpen = openHistoryIds.includes(plan.id);
                   const isOwner = plan.members.some((member) => member.user_id === myUserId && member.role === "owner");
                   return <article key={plan.id} className={`shared-plan-card relative overflow-hidden rounded-[22px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "shared-plan-card-complete" : overLimit ? "shared-plan-card-over" : "border-border/70 bg-surface hover:border-accent/35"}`}>
                     <div className="relative">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0"><p className="text-xs text-muted">{isSavings ? "Group savings goal" : "Group spending limit"}</p><h3 className="mt-1 truncate text-lg font-bold text-text">{plan.name}</h3>{plan.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{plan.description}</p>}</div>
-                      <span className={`plan-status shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "plan-status-complete" : overLimit ? "plan-status-over" : "border-border bg-background/70 text-muted"}`}>{complete ? <><GoalCompletedIcon /> Completed</> : overLimit ? "Over limit" : `${plan.members.length} friends`}</span>
+                      <span className={`plan-status shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold ${complete ? "plan-status-complete" : overLimit ? "plan-status-over" : "border-border bg-background/70 text-muted"}`}>{complete ? <><GoalCompletedIcon /> Completed</> : overLimit ? "Over limit" : `${plan.members.length} ${plan.members.length === 1 ? "friend" : "friends"}`}</span>
                     </div>
                     <p className="mt-2 text-xs text-muted">Created by <span className="font-medium text-text">{creator ? `${creator.first_name} ${creator.last_name}` : "a group member"}</span></p>
-                    <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-[11px] text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{getRewardTitleName(member.equipped_title_id) && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-accent">{getRewardTitleName(member.equipped_title_id)}</span>}</span>)}</div>
-                    <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${overLimit ? "text-danger" : "accent-mark text-accent"}`}>{Math.round(progress)}%</p></div>
-                    <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={overLimit ? "danger" : isSavings ? "accent" : "primary"} />
-                    <p className="mt-2 text-xs text-muted">{complete ? "Your group reached its shared savings target." : isSavings ? "Contributed toward the shared target" : `Spent this month${plan.category ? ` · ${plan.category}` : ""}`}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-xs text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{getRewardTitleName(member.equipped_title_id) && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-xs font-semibold text-accent">{getRewardTitleName(member.equipped_title_id)}</span>}</span>)}</div>
+                    <div className="mt-5 flex items-end justify-between gap-3"><p className={`text-xl font-bold tabular-nums ${isSavings ? "text-cashflow-income" : "text-text"}`}>{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${overLimit ? "text-cashflow-expense" : "accent-mark text-accent"}`}>{Math.floor(plan.progress_percentage)}%</p></div>
+                    <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={overLimit ? "over" : isSavings ? "accent" : "primary"} />
+                    <p className="mt-2 text-xs text-muted">{complete ? "Your group reached its shared savings target." : isSavings ? "Contributed toward the shared target" : `Spent this month${plan.category ? ` · ${plan.category}` : ""} · ${formatAmount(Math.abs(Number(plan.target_amount) - Number(current)))} ${overLimit ? "over" : "left"}`}</p>
                     {complete && <p className="plan-completed-badge mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><GoalCompletedIcon /> Group goal completed</p>}
                     <div className="shared-history mt-4 border-t border-border/70 pt-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-semibold text-text">{isSavings ? "Savings history" : "Spending history"}</h4>
-                        {plan.activities.length > 0 && <span className="shared-history-count">{plan.activities.length} {plan.activities.length === 1 ? "entry" : "entries"}</span>}
-                      </div>
+                      <h4 className="text-xs font-semibold text-text">{isSavings ? "Savings history" : "Spending history"}</h4>
                       {plan.activities.length === 0 ? (
                         <p className="mt-2 rounded-xl border border-dashed border-border/70 bg-background/35 px-3 py-3 text-xs text-muted">{isSavings ? "No contributions yet. Add the first one above." : "No expenses recorded this month."}</p>
-                      ) : (
-                        <ul className="themed-scrollbar shared-history-list mt-2.5 divide-y divide-border/50 overflow-y-auto">
-                          {plan.activities.map((activity) => {
+                      ) : <>
+                        <ul className="shared-history-list mt-2.5 divide-y divide-border/50">
+                          {(historyOpen ? plan.activities : plan.activities.slice(0, 3)).map((activity) => {
                             const titleName = getRewardTitleName(activity.equipped_title_id);
                             const note = activity.description || (isSavings ? "Saved" : "Spent");
                             return (
@@ -466,7 +528,7 @@ export default function GoalsPage() {
                                     <span className="truncate text-xs font-semibold text-text">{activity.name}</span>
                                     {titleName && <span className="shared-history-title">{titleName}</span>}
                                   </span>
-                                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] leading-4 text-muted">
+                                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
                                     <span className="truncate">{note}</span>
                                     <span aria-hidden="true">·</span>
                                     <span className="shrink-0">{formatDate(activity.created_at.slice(0, 10))}</span>
@@ -477,15 +539,16 @@ export default function GoalsPage() {
                             );
                           })}
                         </ul>
-                      )}
+                        {plan.activities.length > 3 && <button type="button" aria-expanded={historyOpen} aria-label={`${historyOpen ? "Show less" : "Show all"} history for ${plan.name}`} onClick={() => setOpenHistoryIds((ids) => historyOpen ? ids.filter((id) => id !== plan.id) : [...ids, plan.id])} className="mt-2 cursor-pointer rounded-lg px-2 py-1.5 text-xs font-semibold text-muted transition hover:text-text">{historyOpen ? "Show less" : "Show all"}</button>}
+                      </>}
                     </div>
                     {isSavings && progress < 100 && <form noValidate onSubmit={(event) => void addSharedContribution(event, plan)} className="mt-4 grid gap-2 border-t border-border/70 pt-4 sm:grid-cols-[.8fr_1.2fr_auto]">
                       <input type="number" inputMode="decimal" min="0.01" step="0.01" value={sharedContributionAmounts[plan.id] ?? ""} onChange={(event) => setSharedContributionAmounts((current) => ({ ...current, [plan.id]: event.target.value }))} placeholder="Amount" aria-label={`Add to ${plan.name}`} className={inputClass} />
                       <input value={sharedContributionNotes[plan.id] ?? ""} onChange={(event) => setSharedContributionNotes((current) => ({ ...current, [plan.id]: event.target.value }))} placeholder="Savings note (optional)" aria-label={`Savings note for ${plan.name}`} className={inputClass} />
-                      <button type="submit" disabled={savingSharedPlanId === plan.id} className="cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-background shadow-sm transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-lg hover:shadow-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{savingSharedPlanId === plan.id ? "Adding…" : "Add savings"}</button>
+                      <button type="submit" disabled={savingSharedPlanId === plan.id} className="cursor-pointer rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:brightness-110 hover:shadow-lg hover:shadow-accent/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0">{savingSharedPlanId === plan.id ? "Adding…" : "Add savings"}</button>
                     </form>}
                     <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/60 pt-3">
-                      <span className="text-[11px] text-muted">{isOwner ? "You created this group" : "Shared with your circle"}</span>
+                      <span className="text-xs text-muted">{isOwner ? "You created this group" : "Shared with your circle"}</span>
                       <button type="button" onClick={() => setSharedPlanAction({ plan, action: isOwner ? "delete" : "leave" })} className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-danger/20 bg-danger/5 px-3 py-2 text-xs font-semibold text-danger/90 transition hover:border-danger/45 hover:bg-danger/10 hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">
                         {isOwner ? <TrashIcon /> : <LeaveIcon />}
                         {isOwner ? "Delete group" : "Leave group"}
@@ -493,83 +556,6 @@ export default function GoalsPage() {
                     </div>
                     </div>
                   </article>;
-                })}
-              </div>
-            )}
-          </section>
-
-          <section className="border-t border-border/70 pt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-text">Savings activity</h2>
-                <p className="mt-1 text-sm text-muted">A history of every contribution across your goals.</p>
-              </div>
-              <span className="rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-muted">{goals.reduce((total, goal) => total + goal.contributions.length, 0)} entries</span>
-            </div>
-            {goals.some((goal) => goal.contributions.length > 0) ? (
-              <div className="overflow-hidden rounded-[22px] border border-border/70 bg-surface">
-                <ul className="themed-scrollbar max-h-[26rem] divide-y divide-border/60 overflow-y-auto">
-                  {goals.flatMap((goal) => goal.contributions.map((item) => ({ ...item, goalTitle: goal.title })))
-                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-                    .map((item) => <SavingsActivityRow key={item.id} item={item} goalTitle={item.goalTitle} />)}
-                </ul>
-              </div>
-            ) : (
-              <div className="rounded-[22px] border border-dashed border-border bg-surface/60 px-5 py-8 text-center">
-                <p className="text-sm font-semibold text-text">No savings contributions yet</p>
-                <p className="mt-1 text-sm text-muted">Use “Add savings” on a goal to record your first step.</p>
-              </div>
-            )}
-          </section>
-
-          <section className="border-t border-border/70 pt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-bold text-text">Monthly category limits</h2>
-                <p className="mt-1 text-sm text-muted">Spending is calculated from your expense transactions for {monthLabel}.</p>
-              </div>
-              {budgets.length > 0 && <span className="rounded-full border border-primary/20 bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">Resets next month</span>}
-            </div>
-
-            {budgets.length === 0 ? (
-              <PageState kind="empty" title="No spending limits yet" message="Set a monthly limit for a category. CashFlow will compare it with your expense transactions." compact />
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {budgets.map((budget) => {
-                  const percent = Math.max(budget.progress_percentage, 0);
-                  const barWidth = Math.min(percent, 100);
-                  const over = percent >= 100;
-                  const close = percent >= 80;
-                  const tone = over ? "text-danger" : close ? "text-primary" : "accent-mark text-accent";
-                  return (
-                    <article key={budget.id} className="group/budget rounded-[22px] border border-border/70 bg-surface p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg sm:p-6">
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p className="text-xs text-muted">{budget.is_shared ? "Group limit" : `${budget.month} budget`}</p>
-                          <h3 className="mt-1 text-lg font-bold text-text">{budget.category}</h3>
-                          {budget.is_shared && <><p className="mt-1 text-xs font-medium text-accent">{budget.group_name} · created by {budget.created_by}</p><p className="mt-1 text-[11px] leading-5 text-muted">Members: {budget.member_names?.join(", ")}</p></>}
-                        </div>
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${over ? "border-danger/25 bg-danger/10 text-danger" : close ? "border-primary/20 bg-primary/10 text-primary" : "accent-mark border-accent/20 bg-accent/10 text-accent"}`}>
-                          {over ? "Over limit" : close ? "Near limit" : "On track"}
-                        </span>
-                      </div>
-                      <div className="mt-5 flex items-baseline justify-between gap-2">
-                        <p className="text-xl font-bold tabular-nums text-text">{formatAmount(budget.spent_amount)} <span className="text-xs font-medium text-muted">spent</span></p>
-                        <p className="text-xs text-muted">of {formatAmount(budget.monthly_limit)}</p>
-                      </div>
-                      <ProgressTrack percentage={barWidth} label={`${budget.category} monthly limit`} color={over ? "danger" : close ? "primary" : "accent"} />
-                      <div className="mt-2 flex items-center justify-between text-xs">
-                        <span className={tone}>{Math.round(percent)}% used</span>
-                        <span className={Number(budget.remaining_amount) < 0 ? "text-danger" : "text-muted"}>
-                          {Number(budget.remaining_amount) >= 0 ? `${formatAmount(budget.remaining_amount)} left` : `${formatAmount(Math.abs(Number(budget.remaining_amount)))} over`}
-                        </span>
-                      </div>
-                      {!budget.is_shared && <div className="mt-4 flex justify-end gap-2 border-t border-border/60 pt-3">
-                        <button type="button" onClick={() => openEditBudget(budget)} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-muted transition hover:bg-background hover:text-text">Edit limit</button>
-                        <button type="button" onClick={() => setPendingDelete({ kind: "budget", id: budget.id, label: `${budget.category} monthly limit` })} className="cursor-pointer rounded-lg px-3 py-2 text-xs font-semibold text-danger/80 transition hover:bg-danger/10 hover:text-danger">Remove</button>
-                      </div>}
-                    </article>
-                  );
                 })}
               </div>
             )}
@@ -688,13 +674,13 @@ function GoalCompletedIcon() {
 }
 
 function GroupMemberAvatar({ name, image, frameId }: { name: string; image: string | null; frameId: string | null }) {
-  return <span className={`flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-surface text-[9px] font-semibold text-accent ${getProfileFrameAvatarClass(frameId)}`}>
+  return <span className={`flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full border bg-surface text-xs font-semibold text-accent ${getProfileFrameAvatarClass(frameId)}`}>
   {image ? <img src={image} alt="" className="size-full object-cover" /> : name.split(" ").map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase()}
   </span>;
 }
 
-function ProgressTrack({ percentage, label, color }: { percentage: number; label: string; color: "accent" | "primary" | "danger" }) {
-  const fillColor = color === "danger" ? "var(--color-danger)" : color === "primary" ? "var(--color-primary)" : "var(--color-accent)";
+function ProgressTrack({ percentage, label, color }: { percentage: number; label: string; color: "accent" | "primary" | "over" }) {
+  const fillColor = color === "over" ? "var(--color-expense)" : color === "primary" ? "var(--color-primary)" : "var(--color-accent)";
   const progress = Math.max(0, Math.min(percentage, 100));
   return (
     <div
@@ -702,9 +688,9 @@ function ProgressTrack({ percentage, label, color }: { percentage: number; label
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={Math.round(progress)}
+      aria-valuenow={Math.floor(progress)}
       tabIndex={0}
-      title={`${label}: ${Math.round(percentage)}%`}
+      title={`${label}: ${Math.floor(percentage)}%`}
       className="progress-track mt-3 h-3 overflow-hidden rounded-full bg-background"
       style={{ "--progress-fill": fillColor } as CSSProperties}
     >
@@ -722,7 +708,7 @@ function SavingsActivityRow({ item, goalTitle }: { item: SavingsContribution; go
         <p className="truncate text-sm font-semibold text-text">{item.description || "Savings contribution"}</p>
         <p className="mt-0.5 truncate text-xs text-muted">{goalTitle} <span className="px-1">·</span> {date}</p>
       </div>
-      <p className="shrink-0 text-sm font-bold tabular-nums text-accent">+{formatAmount(item.amount)}</p>
+      <p className="shrink-0 text-sm font-bold tabular-nums text-cashflow-income">+{formatAmount(item.amount)}</p>
     </li>
   );
 }

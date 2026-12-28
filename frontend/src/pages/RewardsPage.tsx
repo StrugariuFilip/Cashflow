@@ -531,7 +531,7 @@ export default function RewardsPage() {
               </div>
               <div className="mt-6 grid grid-cols-3 divide-x divide-border border-t border-border pt-5">
                 <div className="min-w-0 pr-2 sm:pr-4"><p className="text-xs text-muted">{levelInfo.isMaxLevel ? "Max level reached" : "To next level"}</p><p className="mt-2 truncate text-base font-semibold tabular-nums text-text">{levelInfo.xpToNextLevel.toLocaleString("en-US")} XP</p></div>
-                <div className="min-w-0 px-2 sm:px-4"><p className="text-xs text-muted">Current streak</p><p className="mt-2 truncate text-base font-semibold tabular-nums text-text">{streak} days</p></div>
+                <div className="min-w-0 px-2 sm:px-4"><p className="text-xs text-muted">Current streak</p><p className="mt-2 truncate text-base font-semibold tabular-nums text-text">{streak} {streak === 1 ? "day" : "days"}</p></div>
                 <div className="min-w-0 pl-2 sm:pl-4"><p className="text-xs text-muted">Milestones</p><p className="mt-2 truncate text-base font-semibold tabular-nums text-text">{earnedMilestones} / {milestoneStates.length}</p></div>
               </div>
             </div>
@@ -749,11 +749,11 @@ export default function RewardsPage() {
                 <li key={entry.user_id} className={`leaderboard-row flex flex-wrap items-center gap-3 px-2 py-3.5 sm:gap-4 ${isSelf ? "leaderboard-row-self" : ""}`}>
                   <span className={`flex min-w-9 shrink-0 items-center justify-center rounded-full border px-2 text-xs font-bold tabular-nums ${isSelf ? "h-9 border-primary/35 bg-primary/10 text-primary" : index < 3 ? "size-9 border-accent/35 bg-accent/10 text-accent" : "size-9 border-border bg-background text-muted"}`}>{isSelf ? "You" : String(index + 1).padStart(2, "0")}</span>
                   <Avatar name={entry.name} image={entry.avatar_data} frameId={entryFrameId} size="md" />
-                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 max-sm:basis-[calc(100%-8rem)]">
                     <span className="truncate text-sm font-semibold text-text">{entry.name}</span>
                     <TitleBadge titleId={entryTitleId} />
                   </span>
-                  <span className="shrink-0 text-sm font-semibold tabular-nums"><span className="points-value">{entry.xp.toLocaleString("en-US")}</span> <span className="text-xs font-normal text-muted">XP</span></span>
+                  <span className="shrink-0 text-sm font-semibold tabular-nums max-sm:mr-auto"><span className="points-value">{entry.xp.toLocaleString("en-US")}</span> <span className="text-xs font-normal text-muted">XP</span></span>
                   {isSelf ? <span className="shrink-0 rounded-xl border border-primary/25 bg-primary/8 px-3 py-2 text-xs font-semibold text-primary">Your account</span> : relationship === "incoming" ? <Link to="/friends" className="inline-flex shrink-0 items-center gap-2 rounded-xl border border-primary/30 bg-primary/10 px-3.5 py-2.5 text-xs font-semibold text-primary transition hover:border-primary/55 hover:bg-primary/15">Review request <span aria-hidden="true">→</span></Link> : <button type="button" disabled={relationship !== "none" || addingFriendId === entry.user_id || requestSent} onClick={() => void addLeaderboardPlayer(entry.user_id)} className={`leaderboard-add-button inline-flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition disabled:cursor-default ${relationship === "friends" ? "border-income/25 bg-income/10 text-income disabled:opacity-100" : requestSent ? "border-border bg-background/70 text-muted disabled:opacity-100" : "border-accent/35 bg-accent/10 text-accent shadow-sm hover:border-accent/60 hover:bg-accent/15 hover:shadow-md disabled:opacity-60"}`}>
                     {relationship === "none" && !requestSent && (addingFriendId === entry.user_id ? <span className="size-3.5 animate-spin rounded-full border-2 border-current border-r-transparent" aria-hidden="true" /> : <FriendPlusIcon />)}
                     {relationship === "friends" ? "Friends" : requestSent ? "Request sent" : addingFriendId === entry.user_id ? "Sending request…" : "Add friend"}

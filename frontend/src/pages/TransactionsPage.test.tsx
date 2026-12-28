@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
+import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import TransactionsPage from "./TransactionsPage";
@@ -45,12 +46,17 @@ function mockApi(initialTransactions: TestTransaction[] = []) {
     const method = init?.method ?? "GET";
 
     if (url.includes("/transactions/history")) {
-      const type = new URL(url).searchParams.get("type");
-      const items = transactions.filter((transaction) => !type || transaction.type === type);
+      const params = new URL(url).searchParams;
+      const type = params.get("type");
+      const pageSize = Number(params.get("page_size"));
+      const start = (Number(params.get("page") ?? 1) - 1) * pageSize;
+      const items = transactions
+        .filter((transaction) => !type || transaction.type === type)
+        .sort((a, b) => b.transaction_date.localeCompare(a.transaction_date));
       return jsonResponse({
-        items,
+        items: items.slice(start, start + pageSize),
         total: items.length,
-        total_pages: transactions.length ? 1 : 0,
+        total_pages: Math.ceil(items.length / pageSize),
         categories: [...new Set(transactions.map((transaction) => transaction.category))],
       });
     }
@@ -129,9 +135,74 @@ const existingTransaction: TestTransaction = {
   transaction_date: "2026-10-01",
 };
 
+async function addIncome(user: ReturnType<typeof userEvent.setup>, description: string) {
+  await user.click(await screen.findByRole("button", { name: "Add transaction" }));
+  const dialog = screen.getByRole("dialog", { name: "Add transaction" });
+  await user.click(within(dialog).getByRole("button", { name: "Income" }));
+  await user.type(within(dialog).getByLabelText(/Amount/), "50");
+  await user.click(within(dialog).getByRole("button", { name: "Category group" }));
+  await user.click(within(dialog).getByRole("option", { name: /Work/ }));
+  await user.click(within(dialog).getByRole("button", { name: "Transaction subcategory" }));
+  await user.click(within(dialog).getByRole("option", { name: /Salary/ }));
+  await user.type(within(dialog).getByLabelText(/Description/), description);
+  await user.click(within(dialog).getByRole("button", { name: "Add transaction" }));
+}
+
+/** Lets one write succeed, then makes every later request fail. */
+function failAfterWrite(method: "POST" | "DELETE", api: ReturnType<typeof mockApi>) {
+  let written = false;
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (written) return jsonResponse({ detail: "Refresh failed" }, 500);
+    if (init?.method === method) written = true;
+    return api(input, init);
+  });
+  vi.stubGlobal("fetch", fetchMock);
+}
+
 describe("TransactionsPage", () => {
   beforeEach(() => {
     sessionStorage.clear();
+    vi.clearAllMocks();
+  });
+
+  it("shows a new transaction on page 1 when there are several pages", async () => {
+    const user = userEvent.setup();
+    mockApi(Array.from({ length: 25 }, (_, index) => ({ ...existingTransaction, id: index + 1, description: `Old ${index + 1}` })));
+    renderTransactionsPage();
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await screen.findByText(/Page 2 of 3/);
+
+    await addIncome(user, "Fresh salary");
+
+    expect(await screen.findByText(/^1–10 of 26 · Page 1 of 3$/)).toBeInTheDocument();
+    expect(await screen.findByText("Fresh salary")).toBeInTheDocument();
+  });
+
+  it("closes the form after saving, even when the refresh fails", async () => {
+    const user = userEvent.setup();
+    failAfterWrite("POST", mockApi([existingTransaction]));
+    renderTransactionsPage();
+    await screen.findByText("October salary");
+
+    await addIncome(user, "Fresh salary");
+
+    expect(await screen.findByText("Transactions could not be loaded")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Add transaction" })).not.toBeInTheDocument();
+    expect(vi.mocked(toast.success).mock.calls[0][0]).toBe("Transaction added.");
+  });
+
+  it("closes the delete confirmation after deleting, even when the refresh fails", async () => {
+    const user = userEvent.setup();
+    failAfterWrite("DELETE", mockApi([existingTransaction]));
+    renderTransactionsPage();
+    await user.click(await screen.findByRole("button", { name: "Actions for October salary" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    await user.click(screen.getByRole("button", { name: "Yes, delete" }));
+
+    expect(await screen.findByText("Transactions could not be loaded")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Delete this transaction?" })).not.toBeInTheDocument();
+    expect(toast.success).toHaveBeenCalledWith("Transaction deleted.");
   });
 
   it("shows form validation errors and does not create an invalid transaction", async () => {

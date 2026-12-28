@@ -412,6 +412,25 @@ export default function TransactionsPage() {
     });
   }
 
+  /** Refresh errors are shown apart, so a saved change never looks like a failed one. */
+  async function refreshAfterChange(pageToLoad: number, budgetsError: string) {
+    try {
+      const history = await loadTransactions(pageToLoad, filter);
+      const lastPage = Math.max(1, history.total_pages);
+      if (pageToLoad > lastPage) setPage(lastPage);
+      setListError("");
+    } catch (error) {
+      setListError(error instanceof Error ? error.message : "Could not refresh transactions.");
+    }
+    try {
+      await loadSummary();
+      setSummaryError("");
+    } catch (error) {
+      setSummaryError(error instanceof Error ? error.message : "Could not refresh the account summary.");
+    }
+    await loadBudgets().catch(() => toast.error(budgetsError));
+  }
+
   async function submitCsvImport() {
     if (!selectedRows.length) return;
     setCsvImporting(true);
@@ -446,19 +465,7 @@ export default function TransactionsPage() {
         window.dispatchEvent(new CustomEvent("cashflow:transaction-created", { detail: todayKey }));
       }
 
-      try {
-        await loadTransactions(1, filter);
-        setListError("");
-      } catch (error) {
-        setListError(error instanceof Error ? error.message : "Could not refresh transactions.");
-      }
-      try {
-        await loadSummary();
-        setSummaryError("");
-      } catch (error) {
-        setSummaryError(error instanceof Error ? error.message : "Could not refresh the account summary.");
-      }
-      await loadBudgets().catch(() => toast.error("Transactions imported, but monthly limits could not be refreshed."));
+      await refreshAfterChange(1, "Transactions imported, but monthly limits could not be refreshed.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not import the CSV file.");
     } finally {
@@ -549,6 +556,7 @@ export default function TransactionsPage() {
       if (!response.ok) {
         throw new Error(await getErrorMessage(response));
       }
+      closeForm();
       const savedTransaction = await response.json() as Transaction;
       let dailyQuestEarned = false;
 
@@ -572,16 +580,6 @@ export default function TransactionsPage() {
         }));
       }
 
-      const updatedHistory = await loadTransactions(page, filter);
-      if (!isEditing && updatedHistory.total_pages > page) {
-        setPage(updatedHistory.total_pages);
-      }
-      await loadSummary();
-      await loadBudgets().catch(() => {
-        toast.error("Transaction saved, but monthly limits could not be refreshed.");
-      });
-      closeForm();
-
       if (!budgetWouldBeExceeded) {
         toast.success(
           !isEditing
@@ -594,6 +592,9 @@ export default function TransactionsPage() {
             : undefined,
         );
       }
+
+      if (!isEditing) setPage(1);
+      await refreshAfterChange(isEditing ? page : 1, "Transaction saved, but monthly limits could not be refreshed.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "An error occurred.");
     } finally {
@@ -619,21 +620,13 @@ export default function TransactionsPage() {
         throw new Error(await getErrorMessage(response));
       }
 
-      const updatedHistory = await loadTransactions(page, filter);
-      if (page > Math.max(1, updatedHistory.total_pages)) {
-        setPage(Math.max(1, updatedHistory.total_pages));
-      }
-      await loadSummary();
-      await loadBudgets().catch(() => {
-        toast.error("Transaction deleted, but monthly limits could not be refreshed.");
-      });
-
       if (editingTransaction?.id === transactionToDelete.id) {
         closeForm();
       }
 
       setTransactionToDelete(null);
       toast.success("Transaction deleted.");
+      await refreshAfterChange(page, "Transaction deleted, but monthly limits could not be refreshed.");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Could not delete the transaction.",
