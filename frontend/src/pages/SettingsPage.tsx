@@ -115,17 +115,14 @@ export default function SettingsPage() {
   return (
     <PageLayout>
       <header className="mb-7">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-accent">Preferences</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight text-text">Settings</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-text">Settings</h1>
         <p className="mt-1.5 text-sm text-muted">Make CashFlow feel like yours.</p>
       </header>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(340px,0.9fr)]">
         <section className="relative min-h-[390px] min-w-0 overflow-hidden rounded-[28px] border border-border/80 bg-surface p-4 sm:p-8">
-          <div className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full opacity-15 blur-3xl" style={{ backgroundColor: activeTheme.colors[1] }} />
           <div className="relative">
-            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">Accent preview</p>
-            <h2 className="mt-2 text-2xl font-bold text-text">{activeTheme.name}</h2>
+            <h2 className="text-2xl font-bold text-text">{activeTheme.name}</h2>
             <p className="mt-1 text-sm text-muted">{activeTheme.description}</p>
 
             <div className="mt-8 rounded-2xl border border-border/80 bg-background/70 p-4 sm:p-6">
@@ -138,8 +135,8 @@ export default function SettingsPage() {
               </div>
               <div className="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
                 {[
-                  { label: "Income", color: activeTheme.colors[0], height: "h-10" },
-                  { label: "Spending", color: activeTheme.colors[1], height: "h-16" },
+                  { label: "Income", color: "var(--color-income)", height: "h-10" },
+                  { label: "Spending", color: "var(--color-expense)", height: "h-16" },
                   { label: "Balance", color: activeTheme.colors[2], height: "h-12" },
                 ].map((item) => (
                   <div key={item.label} className="rounded-xl border border-border/70 bg-surface p-3">
@@ -269,15 +266,14 @@ export default function SettingsPage() {
         )}
       </section>
 
-      <section className="notification-settings-card mt-5 rounded-[26px] border border-border/80 bg-surface p-5 shadow-lg shadow-black/10 sm:p-6">
+      <section className="mt-5 rounded-[26px] border border-border/80 bg-surface p-5 shadow-lg shadow-black/10 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent/10 text-accent" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9ZM10 21h4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-accent">Daily check-in</p>
-              <h2 className="mt-1 text-lg font-bold text-text">A gentle reminder to log today</h2>
+              <h2 className="text-lg font-bold text-text">A gentle reminder to log today</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">If you have not added a transaction by your chosen time, CashFlow will add a reminder to the bell while the app is open.</p>
             </div>
           </div>
@@ -315,8 +311,7 @@ export default function SettingsPage() {
               <svg viewBox="0 0 24 24" fill="none" className="size-5"><path d="M12 3.5c-4.4 0-7.5 3.2-7.5 7.3 0 2.1.8 3.7 2.1 4.8V20l3.1-1.5c.7.2 1.5.3 2.3.3 4.4 0 7.5-3.2 7.5-7.3S16.4 3.5 12 3.5Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"/><path d="M9 11.5h.01M12 11.5h.01M15 11.5h.01" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"/></svg>
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-primary">CashFlow companion</p>
-              <h2 className="mt-1 text-lg font-bold text-text">Flow</h2>
+              <h2 className="text-lg font-bold text-text">Flow</h2>
               <p className="mt-1 max-w-2xl text-sm leading-6 text-muted">Show Flow on your pages for small, contextual tips while you use CashFlow.</p>
             </div>
           </div>

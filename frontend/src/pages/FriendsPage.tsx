@@ -441,20 +441,13 @@ export default function FriendsPage() {
   return (
     <PageLayout>
       <div className="social-community space-y-5 pb-10">
-        <header className="community-hero relative isolate overflow-hidden rounded-[28px] border border-border/70 bg-surface p-5 shadow-sm sm:p-7">
-          <span aria-hidden="true" className="community-hero-glow community-hero-glow-one" />
-          <span aria-hidden="true" className="community-hero-glow community-hero-glow-two" />
-          <div className="relative flex flex-wrap items-end justify-between gap-6">
-            <div className="min-w-0 max-w-2xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">CashFlow community</p>
-              <h1 className="mt-2 text-3xl font-bold tracking-tight text-text sm:text-4xl">Friends &amp; groups</h1>
-              <p className="mt-2 text-sm leading-6 text-muted">Connect with people you trust, then plan a shared savings goal or monthly spending limit together.</p>
-            </div>
-            <div className="grid w-full grid-cols-3 gap-2 sm:w-auto sm:min-w-[320px]">
-              <HeroStat label="Friends" value={friends.length} icon={<UsersIcon />} />
-              <HeroStat label="Groups" value={groups.length} icon={<GroupsIcon />} />
-              <HeroStat label="Saved together" value={amount(totalSharedSaved)} icon={<SparkIcon />} tone="accent" />
-            </div>
+        <header>
+          <h1 className="text-3xl font-bold tracking-tight text-text">Friends &amp; groups</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-muted">Connect with people you trust, then plan a shared savings goal or monthly spending limit together.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <HeaderStat label="Friends" value={friends.length} icon={<UsersIcon />} />
+            <HeaderStat label="Groups" value={groups.length} icon={<GroupsIcon />} />
+            <HeaderStat label="Saved together" value={amount(totalSharedSaved)} icon={<SparkIcon />} />
           </div>
         </header>
 
@@ -463,7 +456,7 @@ export default function FriendsPage() {
 
         {!loading && !loadError && requests.length > 0 && (
           <section className={`${panelClass} community-panel-primary`}>
-            <PanelHeading kicker="Incoming" title="Friend requests" description="People who want to join your circle." count={requests.length} tone="primary" icon={<UsersIcon />} />
+            <PanelHeading title="Friend requests" description="People who want to join your circle." count={requests.length} tone="primary" icon={<UsersIcon />} />
             <div className="mt-4 divide-y divide-border/60">
               {requests.map((request) => (
                 <div key={request.id} className="community-request-row">
@@ -486,7 +479,7 @@ export default function FriendsPage() {
 
         {!loading && !loadError && groupInvites.length > 0 && (
           <section className={`${panelClass} community-panel-accent`}>
-            <PanelHeading kicker="You’re invited" title="Group invitations" description="Join a plan your friends started." count={groupInvites.length} tone="accent" icon={<GroupsIcon />} />
+            <PanelHeading title="Group invitations" description="Join a plan your friends started." count={groupInvites.length} tone="accent" icon={<GroupsIcon />} />
             <div className="mt-4 divide-y divide-border/60">
               {groupInvites.map((invite) => (
                 <div key={invite.id} className="community-request-row">
@@ -514,8 +507,7 @@ export default function FriendsPage() {
                 <div className="flex items-start gap-4">
                   <span className="community-section-icon" aria-hidden="true"><SearchIcon /></span>
                   <div className="min-w-0">
-                    <p className="community-eyebrow text-accent">Find your people</p>
-                    <h2 className="mt-1 text-xl font-semibold text-text">Add friends</h2>
+                    <h2 className="text-xl font-semibold text-text">Add friends</h2>
                     <p className="mt-1 text-sm leading-5 text-muted">Search by first or last name. Email and financial records stay private.</p>
                   </div>
                 </div>
@@ -549,7 +541,7 @@ export default function FriendsPage() {
               </section>
 
               <section className={panelClass}>
-                <PanelHeading kicker="Your circle" title="Friends" description="People you share plans with." count={friends.length} tone="accent" icon={<UsersIcon />} />
+                <PanelHeading title="Friends" description="People you share plans with." count={friends.length} tone="accent" icon={<UsersIcon />} />
                 {friends.length === 0 ? (
                   <p className="mt-4 rounded-2xl border border-dashed border-border bg-background/35 p-5 text-sm text-muted">Your friends will appear here after they accept your request.</p>
                 ) : (
@@ -577,8 +569,7 @@ export default function FriendsPage() {
                     <div className="flex items-start gap-3 sm:items-center">
                       <CommunityAvatar name={`${friendProfile.first_name} ${friendProfile.last_name}`} image={friendProfile.avatar_data} frameId={friendProfile.equipped_profile_frame_id} large />
                       <div className="min-w-0 flex-1">
-                        <p className="community-eyebrow text-accent">Friends-only profile</p>
-                        <h3 className="mt-1 flex flex-wrap items-center gap-2 text-base font-semibold text-text">{friendProfile.first_name} {friendProfile.last_name}<TitleBadge titleId={friendProfile.equipped_title_id} /></h3>
+                        <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold text-text">{friendProfile.first_name} {friendProfile.last_name}<TitleBadge titleId={friendProfile.equipped_title_id} /></h3>
                         <p className="mt-0.5 text-xs text-muted">{friendProfile.total_xp.toLocaleString("en-US")} lifetime XP</p>
                       </div>
                       <button type="button" onClick={closeFriendProfile} aria-label="Close friend profile" className="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted transition hover:border-accent/40 hover:text-text">Close</button>
@@ -598,8 +589,7 @@ export default function FriendsPage() {
                 <div className="flex items-start gap-4">
                   <span className="community-section-icon community-section-icon-primary" aria-hidden="true"><GroupsIcon /></span>
                   <div className="min-w-0">
-                    <p className="community-eyebrow text-primary">Make a plan together</p>
-                    <h2 className="mt-1 text-xl font-semibold text-text">Create a group</h2>
+                    <h2 className="text-xl font-semibold text-text">Create a group</h2>
                     <p className="mt-1 text-sm leading-5 text-muted">Invite accepted friends to a shared savings goal or monthly spending limit. They can accept or decline before joining.</p>
                   </div>
                 </div>
@@ -635,7 +625,7 @@ export default function FriendsPage() {
 
             <div className="flex min-w-0 flex-col gap-5">
               <section className={panelClass}>
-                <PanelHeading kicker="Shared plans" title="Your groups" description="Savings goals and spending limits you share with friends." count={groups.length} tone="primary" icon={<GroupsIcon />} />
+                <PanelHeading title="Your groups" description="Savings goals and spending limits you share with friends." count={groups.length} tone="primary" icon={<GroupsIcon />} />
                 {groups.length === 0 ? (
                   <p className="mt-4 rounded-2xl border border-dashed border-border bg-background/35 p-5 text-sm text-muted">Create a savings or spending group to start tracking together.</p>
                 ) : (
@@ -650,8 +640,6 @@ export default function FriendsPage() {
                       const isOwner = group.members.some((member) => member.user_id === myUserId && member.role === "owner");
                       return (
                         <article key={group.id} className={`shared-plan-card community-group-card relative overflow-hidden rounded-[22px] border p-4 shadow-sm transition sm:p-5 ${complete ? "shared-plan-card-complete" : overLimit ? "shared-plan-card-over" : "border-border/70 bg-background/40 hover:-translate-y-0.5 hover:border-accent/40 hover:shadow-lg"}`}>
-                          {complete && <span aria-hidden="true" className="plan-complete-fx" />}
-                          {overLimit && <span aria-hidden="true" className="plan-over-fx" />}
                           <div className="relative">
                             <button type="button" onClick={() => void openGroup(group.id)} className="block w-full cursor-pointer text-left">
                               <span className="flex items-start justify-between gap-3">
@@ -698,7 +686,7 @@ export default function FriendsPage() {
                     <div className="flex min-w-0 items-start gap-3">
                       <span className={`community-group-icon ${activeComplete ? "is-complete" : activeOverLimit ? "is-over" : activeGroup.group_type === "savings" ? "is-savings" : "is-limit"}`} aria-hidden="true">{activeGroup.group_type === "savings" ? <SavingsIcon /> : <LimitIcon />}</span>
                       <div className="min-w-0">
-                        <p className="community-eyebrow text-accent">{activeGroup.group_type === "savings" ? "Savings group" : `Monthly ${activeGroup.category ?? "spending"} limit`}</p>
+                        <p className="text-xs text-muted">{activeGroup.group_type === "savings" ? "Savings group" : `Monthly ${activeGroup.category ?? "spending"} limit`}</p>
                         <h2 className="mt-1 truncate text-xl font-bold text-text">{activeGroup.name}</h2>
                         <p className="mt-1 text-xs leading-5 text-muted">{activeGroup.description || `${activeGroup.members.length} members`} · Created by {activeGroup.members.find((member) => member.role === "owner")?.first_name ?? "a member"} {activeGroup.members.find((member) => member.role === "owner")?.last_name ?? ""}</p>
                       </div>
@@ -712,7 +700,7 @@ export default function FriendsPage() {
                         <p className="text-xs text-muted">{groupDetailLabel}</p>
                         <p className="mt-1 text-2xl font-bold tabular-nums text-text">{amount(groupDetailTotal ?? 0)}</p>
                       </div>
-                      <p className="text-right text-xs text-muted">of {amount(activeGroup.target_amount)}<br /><span className="text-sm font-bold tabular-nums text-accent">{Math.round(activeGroup.progress_percentage)}%</span></p>
+                      <p className="text-right text-xs text-muted">of {amount(activeGroup.target_amount)}<br /><span className={`text-sm font-bold tabular-nums ${activeOverLimit ? "text-danger" : "text-accent"}`}>{Math.round(activeGroup.progress_percentage)}%</span></p>
                     </div>
                     <div className="progress-track mt-3 h-2.5 overflow-hidden rounded-full bg-surface" style={{ "--progress-fill": activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-danger)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" } as CSSProperties}>
                       <div className="progress-track-fill h-full rounded-full transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(activeGroup.progress_percentage, 100))}%`, background: activeComplete ? "var(--color-accent)" : activeOverLimit ? "var(--color-danger)" : activeGroup.group_type === "savings" ? "var(--color-accent)" : "var(--color-primary)" }} />
@@ -756,8 +744,7 @@ export default function FriendsPage() {
                       <div className="flex items-start gap-3">
                         <CommunityAvatar name={`${groupMemberProfile.first_name} ${groupMemberProfile.last_name}`} image={groupMemberProfile.avatar_data} frameId={groupMemberProfile.equipped_profile_frame_id} large />
                         <div className="min-w-0 flex-1">
-                          <p className="community-eyebrow text-accent">Group member</p>
-                          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-text">{groupMemberProfile.first_name} {groupMemberProfile.last_name}<TitleBadge titleId={groupMemberProfile.equipped_title_id} /></p>
+                          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-text">{groupMemberProfile.first_name} {groupMemberProfile.last_name}<TitleBadge titleId={groupMemberProfile.equipped_title_id} /></p>
                           <p className="mt-1 text-xs text-muted">{groupMemberProfile.transaction_count} transactions · {groupMemberProfile.savings_entry_count} savings entries · Saved {amount(groupMemberProfile.total_savings)} · Spent {amount(groupMemberProfile.total_spending)}</p>
                         </div>
                         <button type="button" onClick={closeGroupMemberProfile} aria-label="Close group member profile" className="cursor-pointer rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted transition hover:border-accent/40 hover:text-text">Close</button>
@@ -824,8 +811,7 @@ export default function FriendsPage() {
       {friendToRemove && (
         <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setFriendToRemove(null); }}>
           <section role="alertdialog" aria-modal="true" aria-labelledby="remove-friend-title" className="w-full max-w-md rounded-[24px] border border-border bg-surface p-6 shadow-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-danger">Confirmation</p>
-            <h2 id="remove-friend-title" className="mt-2 text-xl font-bold text-text">Remove this friend?</h2>
+            <h2 id="remove-friend-title" className="text-xl font-bold text-text">Remove this friend?</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{friendToRemove.first_name} {friendToRemove.last_name} will no longer be able to see your friends-only profile.</p>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setFriendToRemove(null)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:border-accent hover:text-text disabled:cursor-not-allowed disabled:opacity-60">Cancel</button>
@@ -837,8 +823,7 @@ export default function FriendsPage() {
       {groupAction && (
         <div className="fixed inset-0 z-[230] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) setGroupAction(null); }}>
           <section role="alertdialog" aria-modal="true" aria-labelledby="group-action-title" className="w-full max-w-md rounded-[24px] border border-border bg-surface p-6 shadow-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-danger">Confirmation</p>
-            <h2 id="group-action-title" className="mt-2 text-xl font-bold text-text">{groupAction.action === "delete" ? "Delete this group?" : "Leave this group?"}</h2>
+            <h2 id="group-action-title" className="text-xl font-bold text-text">{groupAction.action === "delete" ? "Delete this group?" : "Leave this group?"}</h2>
             <p className="mt-2 text-sm leading-6 text-muted">{groupAction.action === "delete" ? `“${groupAction.group.name}” and its shared history will be removed for every member.` : `You will leave “${groupAction.group.name}” and lose access to its shared history.`}</p>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" disabled={busy} onClick={() => setGroupAction(null)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:border-accent hover:text-text disabled:cursor-not-allowed disabled:opacity-60">Cancel</button>
@@ -851,14 +836,13 @@ export default function FriendsPage() {
   );
 }
 
-function PanelHeading({ kicker, title, description, count, tone, icon }: { kicker: string; title: string; description?: string; count?: number; tone: "accent" | "primary"; icon: ReactNode }) {
+function PanelHeading({ title, description, count, tone, icon }: { title: string; description?: string; count?: number; tone: "accent" | "primary"; icon: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="flex min-w-0 items-start gap-3.5">
         <span className={`community-section-icon ${tone === "primary" ? "community-section-icon-primary" : ""}`} aria-hidden="true">{icon}</span>
         <div className="min-w-0">
-          <p className={`community-eyebrow ${tone === "primary" ? "text-primary" : "text-accent"}`}>{kicker}</p>
-          <h2 className="mt-1 text-xl font-semibold text-text">{title}</h2>
+          <h2 className="text-xl font-semibold text-text">{title}</h2>
           {description && <p className="mt-1 text-sm leading-5 text-muted">{description}</p>}
         </div>
       </div>
@@ -867,12 +851,11 @@ function PanelHeading({ kicker, title, description, count, tone, icon }: { kicke
   );
 }
 
-function HeroStat({ label, value, icon, tone = "default" }: { label: string; value: string | number; icon: ReactNode; tone?: "default" | "accent" }) {
+function HeaderStat({ label, value, icon }: { label: string; value: string | number; icon: ReactNode }) {
   return (
-    <div className={`community-stat ${tone === "accent" ? "community-stat-accent" : ""}`}>
+    <div className="community-stat">
       <span className="community-stat-icon" aria-hidden="true">{icon}</span>
-      <p className="mt-2 truncate text-base font-bold tabular-nums text-text">{value}</p>
-      <p className="text-[10px] font-semibold uppercase tracking-[0.07em] text-muted">{label}</p>
+      <p className="text-xs text-muted">{label} <span className="ml-1 text-sm font-bold tabular-nums text-text">{value}</span></p>
     </div>
   );
 }
@@ -947,7 +930,7 @@ function CommunityAvatar({ name, image, frameId = null, large = false, tiny = fa
 function ProfileStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="community-profile-stat">
-      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.07em] text-muted">{label}</p>
+      <p className="truncate text-[11px] text-muted">{label}</p>
       <p className="mt-1 truncate text-sm font-bold tabular-nums text-text">{value}</p>
     </div>
   );

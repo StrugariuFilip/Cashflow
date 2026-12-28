@@ -426,8 +426,7 @@ export default function GoalsPage() {
           <section className="border-t border-border/70 pt-8">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-[0.17em] text-chart-3">Better together</p>
-                <h2 className="mt-1 text-xl font-bold text-text">Friends’ shared plans</h2>
+                <h2 className="text-xl font-bold text-text">Friends’ shared plans</h2>
                 <p className="mt-1 text-sm text-muted">Group savings goals and spending limits you share with friends.</p>
               </div>
               <a href="/friends" className="rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:border-accent/40 hover:text-accent">Manage groups</a>
@@ -445,17 +444,15 @@ export default function GoalsPage() {
                   const creator = plan.members.find((member) => member.role === "owner");
                   const isOwner = plan.members.some((member) => member.user_id === myUserId && member.role === "owner");
                   return <article key={plan.id} className={`shared-plan-card relative overflow-hidden rounded-[22px] border p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-xl sm:p-6 ${complete ? "shared-plan-card-complete" : overLimit ? "shared-plan-card-over" : "border-border/70 bg-surface hover:border-accent/35"}`}>
-                    {complete && <span aria-hidden="true" className="plan-complete-fx" />}
-                    {overLimit && <span aria-hidden="true" className="plan-over-fx" />}
                     <div className="relative">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.15em] text-accent">{isSavings ? "Group savings goal" : "Group spending limit"}</p><h3 className="mt-1 truncate text-lg font-bold text-text">{plan.name}</h3>{plan.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{plan.description}</p>}</div>
+                      <div className="min-w-0"><p className="text-xs text-muted">{isSavings ? "Group savings goal" : "Group spending limit"}</p><h3 className="mt-1 truncate text-lg font-bold text-text">{plan.name}</h3>{plan.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{plan.description}</p>}</div>
                       <span className={`plan-status shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold ${complete ? "plan-status-complete" : overLimit ? "plan-status-over" : "border-border bg-background/70 text-muted"}`}>{complete ? <><GoalCompletedIcon /> Completed</> : overLimit ? "Over limit" : `${plan.members.length} friends`}</span>
                     </div>
                     <p className="mt-2 text-xs text-muted">Created by <span className="font-medium text-text">{creator ? `${creator.first_name} ${creator.last_name}` : "a group member"}</span></p>
                     <div className="mt-3 flex flex-wrap gap-2">{plan.members.map((member) => <span key={member.user_id} className="inline-flex min-h-9 items-center gap-2 rounded-full border border-border/70 bg-background/50 py-1 pl-1 pr-3 text-[11px] text-muted"><GroupMemberAvatar name={`${member.first_name} ${member.last_name}`} image={member.avatar_data ?? null} frameId={member.equipped_profile_frame_id ?? null} />{member.first_name} {member.last_name}{getRewardTitleName(member.equipped_title_id) && <span className="rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[9px] font-semibold text-accent">{getRewardTitleName(member.equipped_title_id)}</span>}</span>)}</div>
-                    <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${complete ? "text-chart-3" : "text-accent"}`}>{Math.round(progress)}%</p></div>
-                    <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={isSavings ? "accent" : "primary"} />
+                    <div className="mt-5 flex items-end justify-between gap-3"><p className="text-xl font-bold tabular-nums text-text">{formatAmount(current)} <span className="text-xs font-medium text-muted">/ {formatAmount(plan.target_amount)}</span></p><p className={`text-sm font-bold tabular-nums ${overLimit ? "text-danger" : "text-accent"}`}>{Math.round(progress)}%</p></div>
+                    <ProgressTrack percentage={progress} label={`${plan.name} shared progress`} color={overLimit ? "danger" : isSavings ? "accent" : "primary"} />
                     <p className="mt-2 text-xs text-muted">{complete ? "Your group reached its shared savings target." : isSavings ? "Contributed toward the shared target" : `Spent this month${plan.category ? ` · ${plan.category}` : ""}`}</p>
                     {complete && <p className="plan-completed-badge mt-3 inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold"><GoalCompletedIcon /> Group goal completed</p>}
                     <div className="shared-history mt-4 border-t border-border/70 pt-3">

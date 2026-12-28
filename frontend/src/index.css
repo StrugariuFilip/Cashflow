@@ -226,153 +226,16 @@ a {
     radial-gradient(ellipse at 8% 72%, color-mix(in srgb, var(--color-primary) 5%, transparent), transparent 30rem);
 }
 
+.app-shell:has(.dashboard-hero) {
+  background-image: none;
+}
+
 .dashboard-hero {
-  --pointer-x: 76%;
-  --pointer-y: 45%;
-  background:
-    radial-gradient(ellipse at var(--pointer-x) var(--pointer-y), color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 22rem),
-    radial-gradient(ellipse at 14% 100%, color-mix(in srgb, var(--color-primary) 12%, transparent), transparent 30rem),
-    linear-gradient(128deg, color-mix(in srgb, var(--color-surface) 84%, var(--color-accent)), var(--color-surface) 52%, color-mix(in srgb, var(--color-surface) 88%, var(--color-primary)));
-  transition: border-color 220ms ease, box-shadow 220ms ease;
+  background: linear-gradient(160deg, var(--color-surface), color-mix(in srgb, var(--color-surface) 88%, black));
 }
-
-.dashboard-hero:hover {
-  border-color: color-mix(in srgb, var(--color-accent) 48%, var(--color-border));
-  box-shadow: 0 24px 80px color-mix(in srgb, var(--color-accent) 12%, transparent);
-}
-
-.dashboard-grid {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--color-border) 46%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--color-border) 46%, transparent) 1px, transparent 1px);
-  background-size: 34px 34px;
-  mask-image: linear-gradient(90deg, transparent 3%, black 60%, black 100%);
-}
-
-.dashboard-aura {
-  filter: blur(70px);
-  opacity: 0.55;
-  transition: opacity 500ms ease, transform 800ms cubic-bezier(.2,.8,.2,1);
-  animation: dashboard-aura-drift 11s ease-in-out infinite alternate;
-}
-
-.dashboard-aura-primary {
-  background: color-mix(in srgb, var(--color-accent) 48%, transparent);
-}
-
-.dashboard-aura-secondary {
-  background: color-mix(in srgb, var(--color-primary) 40%, transparent);
-  animation-delay: -5s;
-  animation-duration: 14s;
-}
-
-.dashboard-hero:hover .dashboard-aura {
-  opacity: 0.82;
-  transform: scale(1.12);
-}
-
-.dashboard-gradient-text {
-  background: linear-gradient(105deg, var(--color-accent), var(--color-chart-3) 48%, var(--color-primary));
-  background-clip: text;
-  color: transparent;
-  filter: drop-shadow(0 0 22px color-mix(in srgb, var(--color-accent) 22%, transparent));
-}
-
-.dashboard-orbit {
-  filter: drop-shadow(0 0 30px color-mix(in srgb, var(--color-accent) 12%, transparent));
-  perspective: 800px;
-  transition: filter 300ms ease, transform 500ms cubic-bezier(.2,.8,.2,1);
-}
-
-.dashboard-orbit:hover {
-  filter: drop-shadow(0 0 42px color-mix(in srgb, var(--color-accent) 34%, transparent));
-  transform: rotateX(8deg) rotateY(-8deg) scale(1.06);
-}
-
-.dashboard-orbit-ring {
-  transition: border-color 250ms ease, box-shadow 250ms ease;
-}
-
-.dashboard-orbit-ring-one {
-  animation: dashboard-orbit-spin 24s linear infinite;
-}
-
-.dashboard-orbit-ring-two {
-  animation: dashboard-orbit-spin 18s linear infinite reverse;
-}
-
-.dashboard-orbit-ring-three {
-  animation: dashboard-orbit-spin 12s linear infinite;
-}
-
-.dashboard-orbit:hover .dashboard-orbit-ring {
-  border-color: color-mix(in srgb, var(--color-accent) 75%, white);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent) 32%, transparent), inset 0 0 18px color-mix(in srgb, var(--color-accent) 14%, transparent);
-}
-
-.dashboard-orbit-core {
-  animation: dashboard-core-float 4s ease-in-out infinite;
-  transition: border-color 250ms ease, box-shadow 250ms ease, transform 350ms ease;
-}
-
-.dashboard-orbit:hover .dashboard-orbit-core {
-  animation: none;
-  border-color: color-mix(in srgb, var(--color-accent) 60%, white);
-  box-shadow: 0 0 42px color-mix(in srgb, var(--color-accent) 28%, transparent);
-  transform: scale(1.1);
-}
-
-.dashboard-orbit-dot {
-  animation: dashboard-dot-pulse 2.8s ease-in-out infinite;
-}
-
-.dashboard-orbit-dot-two { animation-delay: -0.9s; }
-.dashboard-orbit-dot-three { animation-delay: -1.8s; }
 
 .dashboard-hero-action {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.dashboard-hero-action::after {
-  position: absolute;
-  z-index: 1;
-  inset: -60% auto -60% -45%;
-  width: 30%;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 42%), transparent);
-  content: "";
-  pointer-events: none;
-  transform: skewX(-22deg);
-  transition: left 500ms ease;
-}
-
-.dashboard-hero-action > * {
-  position: relative;
-  z-index: 2;
-}
-
-.dashboard-hero-action:hover::after {
-  left: 125%;
-}
-
-@keyframes dashboard-aura-drift {
-  from { transform: translate3d(-12px, 8px, 0) scale(.92); }
-  to { transform: translate3d(18px, -16px, 0) scale(1.08); }
-}
-
-@keyframes dashboard-orbit-spin {
-  to { transform: rotate(360deg); }
-}
-
-@keyframes dashboard-core-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-7px); }
-}
-
-@keyframes dashboard-dot-pulse {
-  0%, 100% { filter: brightness(.9); transform: scale(.86); }
-  50% { filter: brightness(1.45); transform: scale(1.2); }
+  transition: background-color 160ms ease;
 }
 
 .sidebar-shell {
@@ -630,26 +493,12 @@ a {
 .dashboard-visual-card {
   position: relative;
   overflow: hidden;
-  transition: transform 260ms cubic-bezier(.2,.8,.2,1), border-color 240ms ease, box-shadow 260ms ease;
-}
-
-.dashboard-visual-card::before {
-  position: absolute;
-  inset: 0 18% auto;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--color-accent) 65%, transparent), transparent);
-  content: "";
-  opacity: 0;
-  transition: opacity 240ms ease;
+  transition: border-color 160ms ease;
 }
 
 .dashboard-visual-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-color: color-mix(in srgb, var(--color-text) 18%, var(--color-border));
 }
-
-.dashboard-visual-card:hover::before { opacity: 1; }
 
 .dashboard-chart-line {
   stroke-dasharray: 1200;
@@ -659,19 +508,12 @@ a {
 
 .dashboard-chart-line-expense { animation-delay: 100ms; }
 
-.dashboard-donut-slice:hover {
-  filter: url(#category-neon-glow) brightness(1.14) !important;
-}
-
 .donut-center {
-  box-shadow: 0 8px 30px color-mix(in srgb, var(--color-accent) 14%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-text) 10%, transparent);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease;
 }
 
 .dashboard-visual-card:hover .donut-center {
-  border-color: color-mix(in srgb, var(--color-accent) 48%, var(--color-border));
-  box-shadow: 0 0 28px color-mix(in srgb, var(--color-accent) 18%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-text) 12%, transparent);
-  transform: scale(1.04);
+  border-color: color-mix(in srgb, var(--color-text) 20%, var(--color-border));
 }
 
 .profile-identity-card {
@@ -887,10 +729,6 @@ a {
   outline-offset: 3px;
 }
 
-.notification-settings-card {
-  background-image: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, var(--color-accent) 8%, transparent), transparent 28rem);
-}
-
 .pet-trigger {
   min-height: 54px;
   border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
@@ -1050,14 +888,14 @@ a {
 }
 
 .reward-owned-badge {
-  border-color: color-mix(in srgb, var(--color-income) 36%, var(--color-border));
-  background: color-mix(in srgb, var(--color-income) 12%, var(--color-surface));
-  color: var(--color-income);
+  border-color: color-mix(in srgb, var(--color-accent) 36%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+  color: var(--color-accent);
 }
 
 .reward-card-owned {
-  border-color: color-mix(in srgb, var(--color-income) 38%, var(--color-border));
-  background: linear-gradient(145deg, color-mix(in srgb, var(--color-income) 7%, var(--color-surface)), var(--color-surface) 58%);
+  border-color: color-mix(in srgb, var(--color-accent) 38%, var(--color-border));
+  background: linear-gradient(145deg, color-mix(in srgb, var(--color-accent) 7%, var(--color-surface)), var(--color-surface) 58%);
 }
 
 .reward-card-owned::before,
@@ -1069,7 +907,7 @@ a {
   content: "";
 }
 
-.reward-card-owned::before { background: var(--color-income); }
+.reward-card-owned::before { background: var(--color-accent); }
 
 .reward-card-locked {
   border-color: color-mix(in srgb, var(--color-danger) 22%, var(--color-border));
@@ -1089,14 +927,14 @@ a {
 }
 
 .reward-card-owned .reward-action-button {
-  border-color: color-mix(in srgb, var(--color-income) 35%, var(--color-border));
-  background: color-mix(in srgb, var(--color-income) 12%, var(--color-background));
-  color: var(--color-income);
+  border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 12%, var(--color-background));
+  color: var(--color-accent);
 }
 
 .reward-card-owned:hover .reward-action-button {
-  color: var(--color-income);
-  background: color-mix(in srgb, var(--color-income) 10%, var(--color-surface));
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 10%, var(--color-surface));
 }
 
 .reward-card-owned:hover .reward-action-check,
@@ -1210,12 +1048,6 @@ a {
   .reward-action-check,
   .reward-owned-check,
   .palette-locked-icon { animation: none !important; }
-  .dashboard-aura,
-  .dashboard-orbit-ring,
-  .dashboard-orbit-core,
-  .dashboard-orbit-dot {
-    animation: none;
-  }
 }
 
 .skip-link {
@@ -1274,6 +1106,12 @@ a {
   color: var(--color-income);
 }
 
+.dashboard-net-badge.is-negative {
+  border-color: color-mix(in srgb, var(--color-expense) 35%, transparent);
+  background-color: color-mix(in srgb, var(--color-expense) 12%, transparent);
+  color: var(--color-expense);
+}
+
 .social-community button:not(:disabled) {
   cursor: pointer;
   transition: transform 170ms ease, border-color 170ms ease, background-color 170ms ease, color 170ms ease, box-shadow 170ms ease;
@@ -1313,8 +1151,8 @@ a {
 
 /* Category colors stay separate from the income and expense colors. */
 :root {
-  --color-income: var(--color-accent);
-  --color-expense: var(--color-primary);
+  --color-income: #4ade80;
+  --color-expense: #ff6b6b;
 
   --color-category-1: #54c6d9;
   --color-category-2: #58c488;
@@ -1437,48 +1275,6 @@ input[type="number"] {
   --color-chart-4: #6FA8FF;
   --color-chart-5: #BC8CFF;
   --color-chart-6: #E8D9A6;
-}
-
-:root[data-reward-theme="gold-black"] .dashboard-hero-action {
-  background: linear-gradient(180deg, #FFD28A, #F2A845);
-  color: #1A1206;
-  border: 1px solid rgb(255 255 255 / 30%);
-  box-shadow: 0 10px 26px rgb(242 168 69 / 35%), inset 0 1px 0 rgb(255 255 255 / 45%);
-}
-
-:root[data-reward-theme="gold-black"] .dashboard-hero-action:hover {
-  background: linear-gradient(180deg, #FFDDA3, #FFB85C);
-  box-shadow: 0 12px 30px rgb(242 168 69 / 45%), inset 0 1px 0 rgb(255 255 255 / 55%);
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > *:nth-child(3) {
-  background: linear-gradient(180deg, #1B1530, #151024);
-  border-color: color-mix(in srgb, #FFC46B 34%, var(--color-border));
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 16px 34px rgb(0 0 0 / 50%);
-}
-
-:root[data-reward-theme="gold-black"] .transaction-row > div.text-accent span.text-text {
-  color: var(--color-income);
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(3) > span[style] {
-  background-color: var(--color-chart-1) !important;
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(3) .bg-chart-3 {
-  background-color: var(--color-chart-1) !important;
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) > span[style] {
-  background-color: var(--color-chart-4) !important;
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) .bg-chart-3 {
-  background-color: var(--color-chart-4) !important;
-}
-
-:root[data-reward-theme="gold-black"] .grid.gap-4.sm\:grid-cols-2.xl\:grid-cols-4 > :nth-child(4) .text-chart-3 {
-  color: var(--color-chart-4) !important;
 }
 
 /* Level 10 legend frame */
@@ -2414,7 +2210,7 @@ button:not(:disabled):active {
 }
 
 /* ============================================================
-   Shared plans - completed & over-limit effects
+   Shared plans - completed & over-limit states
    ============================================================ */
 .shared-plan-card {
   isolation: isolate;
@@ -2422,64 +2218,7 @@ button:not(:disabled):active {
 
 .shared-plan-card-complete {
   border-color: color-mix(in srgb, var(--color-accent) 52%, var(--color-border)) !important;
-  background:
-    radial-gradient(120% 95% at 100% 0%, color-mix(in srgb, var(--color-primary) 16%, transparent), transparent 56%),
-    radial-gradient(115% 95% at 0% 100%, color-mix(in srgb, var(--color-accent) 15%, transparent), transparent 56%),
-    var(--color-surface) !important;
-  box-shadow: 0 14px 40px color-mix(in srgb, var(--color-accent) 14%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-accent) 16%, transparent);
-  animation: plan-complete-glow 3.6s ease-in-out infinite;
-}
-
-.shared-plan-card-complete::before {
-  position: absolute;
-  z-index: 2;
-  inset: 0 0 auto 0;
-  height: 3px;
-  background: linear-gradient(90deg, transparent, var(--color-accent) 22%, var(--color-primary) 50%, var(--color-accent) 78%, transparent);
-  background-size: 200% 100%;
-  content: "";
-  pointer-events: none;
-  animation: plan-complete-bar 3.2s linear infinite;
-}
-
-.plan-complete-fx {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.plan-complete-fx::before {
-  position: absolute;
-  inset: 0;
-  background-image:
-    radial-gradient(2.6px 2.6px at 10% 22%, color-mix(in srgb, var(--color-accent) 95%, white), transparent 70%),
-    radial-gradient(2px 2px at 84% 14%, color-mix(in srgb, var(--color-primary) 95%, white), transparent 70%),
-    radial-gradient(1.8px 1.8px at 42% 8%, color-mix(in srgb, var(--color-text) 90%, transparent), transparent 70%),
-    radial-gradient(2.2px 2.2px at 70% 54%, color-mix(in srgb, var(--color-chart-3) 92%, white), transparent 70%),
-    radial-gradient(2px 2px at 22% 70%, color-mix(in srgb, var(--color-accent) 92%, white), transparent 70%),
-    radial-gradient(2.4px 2.4px at 92% 82%, color-mix(in srgb, var(--color-primary) 92%, white), transparent 70%),
-    radial-gradient(1.6px 1.6px at 54% 88%, color-mix(in srgb, var(--color-accent) 88%, white), transparent 70%);
-  content: "";
-  opacity: 0.85;
-  animation: plan-complete-twinkle 3.4s ease-in-out infinite;
-}
-
-.plan-complete-fx::after {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 32%, color-mix(in srgb, var(--color-text) 14%, transparent) 47%, transparent 62%);
-  background-size: 240% 100%;
-  content: "";
-  animation: plan-complete-sheen 5.4s ease-in-out infinite;
-}
-
-.shared-plan-card-complete .progress-track-fill {
-  background-image: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 46%) 46%, transparent 62%) !important;
-  background-size: 220% 100% !important;
-  animation: plan-progress-shine 2.4s linear infinite;
+  background: var(--color-surface) !important;
 }
 
 .plan-status {
@@ -2490,118 +2229,25 @@ button:not(:disabled):active {
 
 .plan-status-complete {
   border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
-  background: linear-gradient(120deg, color-mix(in srgb, var(--color-accent) 22%, transparent), color-mix(in srgb, var(--color-primary) 18%, transparent));
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
   color: var(--color-accent);
-  box-shadow: 0 0 14px color-mix(in srgb, var(--color-accent) 28%, transparent);
-  animation: plan-badge-glow 2.8s ease-in-out infinite;
-}
-
-.plan-status-complete svg {
-  animation: plan-badge-check 2.8s ease-in-out infinite;
 }
 
 .plan-completed-badge {
   border: 1px solid color-mix(in srgb, var(--color-accent) 42%, var(--color-border));
-  background: linear-gradient(120deg, color-mix(in srgb, var(--color-accent) 16%, transparent), color-mix(in srgb, var(--color-primary) 12%, transparent));
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
   color: var(--color-accent);
-  box-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 20%, transparent);
-  animation: plan-badge-glow 3.2s ease-in-out infinite;
 }
 
 .shared-plan-card-over {
   border-color: color-mix(in srgb, var(--color-danger) 58%, var(--color-border)) !important;
-  background:
-    radial-gradient(120% 95% at 100% 0%, color-mix(in srgb, var(--color-danger) 13%, transparent), transparent 58%),
-    var(--color-surface) !important;
-  box-shadow: 0 14px 36px color-mix(in srgb, var(--color-danger) 16%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-danger) 18%, transparent);
-  animation: plan-over-glow 2.6s ease-in-out infinite;
-}
-
-.shared-plan-card-over::before {
-  position: absolute;
-  z-index: 2;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: repeating-linear-gradient(135deg, var(--color-danger) 0 10px, transparent 10px 20px);
-  background-size: 28.28px 28.28px;
-  content: "";
-  opacity: 0.9;
-  pointer-events: none;
-  animation: plan-over-stripes 1.4s linear infinite;
-}
-
-.plan-over-fx {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(90% 80% at 50% 0%, color-mix(in srgb, var(--color-danger) 12%, transparent), transparent 70%);
-  pointer-events: none;
-  animation: plan-over-pulse 2.6s ease-in-out infinite;
+  background: var(--color-surface) !important;
 }
 
 .plan-status-over {
   border-color: color-mix(in srgb, var(--color-danger) 50%, var(--color-border));
   background: color-mix(in srgb, var(--color-danger) 14%, var(--color-surface));
   color: var(--color-danger);
-  box-shadow: 0 0 12px color-mix(in srgb, var(--color-danger) 24%, transparent);
-  animation: plan-over-badge 2.2s ease-in-out infinite;
-}
-
-@keyframes plan-complete-glow {
-  0%, 100% { box-shadow: 0 12px 34px color-mix(in srgb, var(--color-accent) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-accent) 14%, transparent); }
-  50% { box-shadow: 0 16px 46px color-mix(in srgb, var(--color-accent) 22%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent), 0 0 30px color-mix(in srgb, var(--color-primary) 16%, transparent); }
-}
-
-@keyframes plan-complete-bar {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-
-@keyframes plan-complete-twinkle {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 0.95; }
-}
-
-@keyframes plan-complete-sheen {
-  0%, 42% { background-position: 140% 0; }
-  82%, 100% { background-position: -90% 0; }
-}
-
-@keyframes plan-progress-shine {
-  from { background-position: 180% 0; }
-  to { background-position: -120% 0; }
-}
-
-@keyframes plan-badge-glow {
-  0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent) 18%, transparent); }
-  50% { box-shadow: 0 0 20px color-mix(in srgb, var(--color-accent) 42%, transparent); }
-}
-
-@keyframes plan-badge-check {
-  0%, 68%, 100% { transform: scale(1); }
-  78% { transform: scale(1.2); }
-  88% { transform: scale(0.96); }
-}
-
-@keyframes plan-over-glow {
-  0%, 100% { box-shadow: 0 12px 32px color-mix(in srgb, var(--color-danger) 12%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-danger) 16%, transparent); }
-  50% { box-shadow: 0 16px 42px color-mix(in srgb, var(--color-danger) 24%, transparent), 0 0 0 1px color-mix(in srgb, var(--color-danger) 34%, transparent), 0 0 26px color-mix(in srgb, var(--color-danger) 18%, transparent); }
-}
-
-@keyframes plan-over-stripes {
-  from { background-position: 0 0; }
-  to { background-position: 28.28px 0; }
-}
-
-@keyframes plan-over-pulse {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-
-@keyframes plan-over-badge {
-  0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--color-danger) 16%, transparent); }
-  50% { box-shadow: 0 0 18px color-mix(in srgb, var(--color-danger) 42%, transparent); }
 }
 
 /* ============================================================
@@ -2754,8 +2400,8 @@ button:not(:disabled):active {
   --color-category-4: #bf416e;
   --color-category-5: #8b771e;
   --color-category-6: #526b7b;
-  --color-income: var(--color-accent);
-  --color-expense: var(--color-primary);
+  --color-income: #0f5f35;
+  --color-expense: #9b1830;
 }
 
 :root[data-mode="light"][data-theme="neon"] {
@@ -2883,62 +2529,15 @@ button:not(:disabled):active {
 /* ============================================================
    Friends & groups page
    ============================================================ */
-.community-hero {
-  background:
-    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 58%),
-    radial-gradient(100% 110% at 0% 100%, color-mix(in srgb, var(--color-primary) 10%, transparent), transparent 55%),
-    var(--color-surface);
-}
-
-.community-hero-glow {
-  position: absolute;
-  z-index: -1;
-  border-radius: 999px;
-  filter: blur(46px);
-  opacity: 0.5;
-  pointer-events: none;
-}
-
-.community-hero-glow-one {
-  top: -90px;
-  right: -40px;
-  width: 230px;
-  height: 230px;
-  background: color-mix(in srgb, var(--color-accent) 26%, transparent);
-}
-
-.community-hero-glow-two {
-  bottom: -110px;
-  left: 22%;
-  width: 210px;
-  height: 210px;
-  background: color-mix(in srgb, var(--color-primary) 20%, transparent);
-}
-
-.community-eyebrow {
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-}
-
 .community-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   min-width: 0;
   border-radius: 1rem;
   border: 1px solid color-mix(in srgb, var(--color-border) 78%, transparent);
   background: color-mix(in srgb, var(--color-background) 55%, transparent);
-  padding: 0.7rem 0.75rem;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
-}
-
-.community-stat:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--color-accent) 40%, var(--color-border));
-}
-
-.community-stat-accent {
-  border-color: color-mix(in srgb, var(--color-accent) 35%, var(--color-border));
-  background: color-mix(in srgb, var(--color-accent) 9%, var(--color-background));
+  padding: 0.45rem 0.75rem 0.45rem 0.45rem;
 }
 
 .community-stat-icon {
@@ -3066,14 +2665,14 @@ button:not(:disabled):active {
 }
 
 .community-icon-button-income {
-  border-color: color-mix(in srgb, var(--color-income) 30%, var(--color-border));
-  background: color-mix(in srgb, var(--color-income) 10%, transparent);
-  color: var(--color-income);
+  border-color: color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-accent);
 }
 
 .community-icon-button-income:hover {
-  border-color: color-mix(in srgb, var(--color-income) 55%, var(--color-border));
-  background: color-mix(in srgb, var(--color-income) 18%, transparent);
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-border));
+  background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 
 .community-person-row {
@@ -3152,11 +2751,6 @@ button:not(:disabled):active {
 .community-active-group {
   position: relative;
   overflow: hidden;
-}
-
-.shared-plan-card-complete .plan-complete-fx,
-.shared-plan-card-over .plan-over-fx {
-  pointer-events: none;
 }
 
 .shared-history-title-legend {
