@@ -480,7 +480,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-muted">Your financial details stay private. The leaderboard shows only your name and XP.</p>
+          <p className="text-xs leading-5 text-muted">The leaderboard shows your name, photo, title, frame, and XP, but no amounts.</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={logout} className={`${dangerButtonClass} bg-surface!`}>Log out</button>
             <button ref={deleteButton} type="button" onClick={() => setConfirmingDelete(true)} className={`${dangerButtonClass} bg-surface!`}><TrashIcon />Delete account</button>

@@ -705,7 +705,7 @@ export default function FriendsPage() {
                 </ul>
               )}
               {friendProfile && <ProfileDetails profile={friendProfile} closeLabel="Close friend profile" onClose={closeFriendProfile} />}
-              <p className="mt-3 border-t border-border/70 pt-4 text-xs leading-5 text-muted">Search shows names only. Email and money stay private.</p>
+              <p className="mt-3 border-t border-border/70 pt-4 text-xs leading-5 text-muted">Friends can see your total saved and spent. Your email stays private.</p>
             </section>
           </div>
         )}
