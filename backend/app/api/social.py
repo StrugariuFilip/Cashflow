@@ -288,21 +288,28 @@ def _group_response(group: SocialGroup, db: Session, *, detail: bool = False):
         .order_by(SocialGroupMember.role.desc(), User.first_name, User.last_name)
         .all()
     )
-    contributions = db.query(func.coalesce(func.sum(SocialGroupActivity.amount), 0)).filter(
+    saved_by_user = {user_id: Decimal(total) for user_id, total in db.query(
+        SocialGroupActivity.user_id, func.sum(SocialGroupActivity.amount),
+    ).filter(
         SocialGroupActivity.group_id == group.id,
         SocialGroupActivity.activity_type == "contribution",
-    ).scalar() or Decimal("0.00")
+    ).group_by(SocialGroupActivity.user_id).all()}
+    contributions = sum(saved_by_user.values(), Decimal("0.00"))
     member_ids = [member.user_id for member, _ in members]
-    spend_rows = db.query(Transaction.category, Transaction.amount).filter(
+    spend_rows = db.query(Transaction.user_id, Transaction.category, Transaction.amount).filter(
         Transaction.user_id.in_(member_ids),
         Transaction.type == "expense",
         Transaction.transaction_date >= date.today().replace(day=1),
         Transaction.transaction_date <= date.today(),
     ).all() if group.group_type == "spending" and member_ids else []
-    spending = sum(
-        (Decimal(row_amount) for row_category, row_amount in spend_rows if get_expense_category_group(row_category) == group.category),
-        Decimal("0.00"),
-    )
+    spent_by_user: dict[int, Decimal] = {}
+    for user_id, row_category, row_amount in spend_rows:
+        if get_expense_category_group(row_category) == group.category:
+            spent_by_user[user_id] = spent_by_user.get(user_id, Decimal("0.00")) + Decimal(row_amount)
+    spending = sum(spent_by_user.values(), Decimal("0.00"))
+    amount_by_user = saved_by_user if group.group_type == "savings" else spent_by_user
+    former_ids = sorted(saved_by_user.keys() - set(member_ids))
+    former_users = {user.id: user for user in db.query(User).filter(User.id.in_(former_ids)).all()} if former_ids else {}
     target = Decimal(group.target_amount)
     progress = progress_percentage(contributions if group.group_type == "savings" else spending, target)
     response = SocialGroupResponse(
@@ -324,8 +331,22 @@ def _group_response(group: SocialGroup, db: Session, *, detail: bool = False):
                 role=member.role,
                 equipped_title_id=user.equipped_title_id,
                 equipped_profile_frame_id=user.equipped_profile_frame_id,
+                contributed_amount=amount_by_user.get(user.id, Decimal("0.00")),
             )
             for member, user in members
+        ],
+        former_members=[
+            SocialGroupMemberResponse(
+                user_id=user_id,
+                first_name=user.first_name if user else "Deleted",
+                last_name=user.last_name if user else "account",
+                avatar_data=user.avatar_data if user else None,
+                role="former",
+                equipped_title_id=user.equipped_title_id if user else None,
+                equipped_profile_frame_id=user.equipped_profile_frame_id if user else None,
+                contributed_amount=saved_by_user[user_id],
+            )
+            for user_id, user in ((former_id, former_users.get(former_id)) for former_id in former_ids)
         ],
         created_at=group.created_at,
     )

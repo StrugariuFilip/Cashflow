@@ -1,20 +1,15 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 
 type TrendChartProps = {
-  /** Horizontal position of each point, from 0 to 1. */
   xs: number[];
-  /** Number of equal periods across the width. Points more than one period apart are not connected. */
   slots: number;
   lines: { color: string; dashed?: boolean; values: number[] }[];
   labels: { x: number; text: string }[];
   ariaLabel: string;
   emptyMessage: string;
   describe: (index: number) => { title: string; value: string; note?: string };
-  /** Fits the vertical scale to the lowest and highest value, and shows both. Without it the scale includes zero. */
   axisFormat?: (value: number) => string;
-  /** Period to emphasize. */
   highlight?: number;
-  /** Makes each period selectable. Needs one label per period. */
   onSelect?: (slot: number) => void;
 };
 
@@ -23,11 +18,11 @@ export default function TrendChart({ xs, slots, lines, labels, ariaLabel, emptyM
   const values = lines.flatMap((line) => line.values);
   const min = Math.min(...values, ...(axisFormat ? [] : [0]));
   const max = Math.max(...values, ...(axisFormat ? [] : [0]));
-  // A flat balance has no range, so it is drawn in the middle.
+  // A flat balance has no range, so draw it in the middle.
   const top = (value: number) => max === min ? (axisFormat ? 50 : 100) : (max - value) / (max - min) * 100;
   const highlighted = xs.findIndex((x) => Math.floor(x * slots) === highlight);
   const isConnected = (index: number) => index > 0 && index < xs.length && xs[index] - xs[index - 1] < 1.01 / slots;
-  // A point without neighbors has no line, so it always shows its marker.
+  // A point without neighbors has no line, so show its marker.
   const marked = xs.map((_, index) => index).filter((index) => index === (active ?? highlighted) || (!isConnected(index) && !isConnected(index + 1)));
 
   function followPointer(event: PointerEvent<HTMLDivElement>) {
@@ -85,7 +80,7 @@ export default function TrendChart({ xs, slots, lines, labels, ariaLabel, emptyM
         </div>
         {active !== null && <>
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-current opacity-25" style={{ left: `${xs[active] * 100}%` }} />
-          {/* Shifting by its own position keeps the tooltip inside the chart at both edges. */}
+          {/* Shifting by its own position keeps the tooltip inside at both ends. */}
           <span aria-hidden="true" className="pointer-events-none absolute top-1 whitespace-nowrap rounded-xl border border-border bg-surface px-3 py-1.5 text-sm text-text shadow-sm" style={{ left: `${xs[active] * 100}%`, transform: `translateX(-${xs[active] * 100}%)` }}>{point.title} · <strong className="font-semibold tabular-nums">{point.value}</strong>{point.note && ` · ${point.note}`}</span>
         </>}
       </div>

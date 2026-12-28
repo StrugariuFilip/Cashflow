@@ -139,7 +139,6 @@ function getCurrentWeekStart() {
   return toLocalDateKey(date);
 }
 
-/** Income and expenses for the seven days that start on the given date. */
 function getWeeklyReport(transactions: Transaction[], weekStart: string): MonthlyReport[] {
   const [year, month, day] = weekStart.split("-").map(Number);
   const days = Array.from({ length: 7 }, (_, index) => {
@@ -174,7 +173,6 @@ function shiftDate(dateKey: string, amount: number) {
   return toLocalDateKey(new Date(year, month - 1, day + amount));
 }
 
-/** One line with its amount, its target and a bar. A limit turns red when it is exceeded. */
 function AmountBar({ label, amount, target, isLimit = false }: { label: string; amount: number; target: number; isLimit?: boolean }) {
   const over = isLimit && target > 0 && amount > target;
   return (
@@ -188,7 +186,6 @@ function AmountBar({ label, amount, target, isLimit = false }: { label: string; 
   );
 }
 
-/** The year is shown only when it is not the current one. */
 function formatDay(dateKey: string) {
   const isThisYear = dateKey.startsWith(String(new Date().getFullYear()));
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: isThisYear ? undefined : "numeric" }).format(new Date(`${dateKey}T12:00:00`));
@@ -365,7 +362,7 @@ export default function DashboardPage() {
   const spendingLabel = selectedReport
     ? new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${selectedReport.key}T12:00:00`))
     : periodLabel;
-  // Yearly uses one balance point per day, so the tooltip shows the real balance for each date.
+  // Yearly has one point per day, so the tooltip shows the real balance for each date.
   const balanceDays = chartReport.flatMap((slot, index) => {
     if (slot.key.length > 7) return [{ key: slot.key, x: (index + 0.5) / chartReport.length }];
     const dayCount = new Date(Number(slot.key.slice(0, 4)), Number(slot.key.slice(5)), 0).getDate();
@@ -378,7 +375,6 @@ export default function DashboardPage() {
   const lastBalance = balanceSeries.at(-1);
   const isPastPeriod = lastBalance !== undefined && lastBalance.key !== today;
   const shownBalance = lastBalance?.balance ?? Number(summary?.balance ?? 0);
-  // Future periods without transactions have nothing to draw yet.
   const flowPoints = chartReport
     .map((slot, index) => ({ ...slot, x: (index + 0.5) / chartReport.length }))
     .filter((slot) => slot.key <= today.slice(0, slot.key.length) || slot.income > 0 || slot.expenses > 0);

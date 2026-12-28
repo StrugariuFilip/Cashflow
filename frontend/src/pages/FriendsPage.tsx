@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import CommunityAvatar from "../components/CommunityAvatar";
 import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import ThemedSelect from "../components/ThemedSelect";
@@ -9,12 +10,9 @@ import { getToken } from "../lib/auth";
 import { dismissNotification } from "../lib/notifications";
 import {
   getLevelInfo,
-  getProfileFrameAvatarClass,
   getRewardTitleName,
-  LEGEND_FRAME_ID,
   LEVEL_TEN_TITLE_ID,
   MAX_LEVEL,
-  ORBIT_FRAME_ID,
   XP_PER_LEVEL,
 } from "../lib/rewards";
 
@@ -158,7 +156,7 @@ export default function FriendsPage() {
           if (!disposed && profile) setGroupMemberProfile(profile);
         }
       } catch {
-        // Keep the last loaded data when a background refresh fails.
+        // A failed background refresh keeps the last loaded data.
       }
     };
     const refreshSocialData = () => void syncSocialData();
@@ -892,36 +890,6 @@ function TitleBadge({ titleId }: { titleId?: string | null }) {
     return <span className="legend-title-badge shrink-0" title="Level 10 exclusive title"><svg aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" className="relative z-[1] size-3"><path d="M10 1.6l2.2 5.1 5.5.5-4.2 3.6 1.3 5.4L10 13.4l-4.8 2.8 1.3-5.4L2.3 7.2l5.5-.5L10 1.6Z"/></svg><span className="legend-title-text relative z-[1]">{name}</span></span>;
   }
   return <span className="inline-flex shrink-0 rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[10px] leading-4 font-semibold text-accent">{name}</span>;
-}
-
-function CommunityAvatar({ name, image, frameId = null, large = false, tiny = false }: { name: string; image: string | null; frameId?: string | null; large?: boolean; tiny?: boolean }) {
-  const size = tiny ? "size-7 text-[10px]" : large ? "size-14 text-lg" : "size-10 text-sm";
-  const isLegend = frameId === LEGEND_FRAME_ID;
-  const isOrbit = frameId === ORBIT_FRAME_ID;
-  const initials = name.split(" ").filter(Boolean).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase() || "?";
-  return (
-    <span className={`avatar-shell relative inline-flex shrink-0 items-center justify-center ${size} ${isLegend ? "legend-avatar-shell" : isOrbit ? "orbit-avatar-shell" : ""}`}>
-      {isLegend && (
-        <>
-          <span className="legend-avatar-ring legend-avatar-ring-one" aria-hidden="true" />
-          <span className="legend-avatar-ring legend-avatar-ring-two" aria-hidden="true" />
-          {Array.from({ length: 8 }, (_, index) => <span key={index} className={`legend-avatar-spark legend-avatar-spark-${index + 1}`} aria-hidden="true" />)}
-        </>
-      )}
-      {isOrbit && (
-        <>
-          <span className="orbit-avatar-ring orbit-avatar-ring-one" aria-hidden="true" />
-          <span className="orbit-avatar-ring orbit-avatar-ring-two" aria-hidden="true" />
-          {Array.from({ length: 4 }, (_, index) => <span key={index} className={`orbit-avatar-spark orbit-avatar-spark-${index + 1}`} aria-hidden="true" />)}
-        </>
-      )}
-      <span className={`avatar-core relative z-[1] flex size-full items-center justify-center overflow-hidden rounded-full border bg-background font-semibold text-accent ${isLegend ? "legend-avatar-core" : isOrbit ? "orbit-avatar-core" : getProfileFrameAvatarClass(frameId)}`}>
-        {image ? <img src={image} alt="" className="size-full object-cover" /> : initials}
-        {isLegend && <span className="legend-avatar-shine" aria-hidden="true" />}
-        {isOrbit && <span className="orbit-avatar-shine" aria-hidden="true" />}
-      </span>
-    </span>
-  );
 }
 
 function ProfileStat({ label, value }: { label: string; value: string }) {

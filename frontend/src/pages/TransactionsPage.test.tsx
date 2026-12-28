@@ -148,7 +148,6 @@ async function addIncome(user: ReturnType<typeof userEvent.setup>, description: 
   await user.click(within(dialog).getByRole("button", { name: "Add transaction" }));
 }
 
-/** Lets one write succeed, then makes every later request fail. */
 function failAfterWrite(method: "POST" | "DELETE", api: ReturnType<typeof mockApi>) {
   let written = false;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

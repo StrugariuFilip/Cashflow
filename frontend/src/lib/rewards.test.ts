@@ -5,7 +5,6 @@ const equipped = { equipped_title_id: "steady-builder", equipped_profile_frame_i
 
 let rewards: typeof import("./rewards");
 
-/** Answers like the server and returns the cosmetics it received. */
 function mockServer(meStatus = 200) {
   const synced: unknown[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {

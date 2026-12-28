@@ -53,7 +53,7 @@ function writeJson<T>(key: string, value: T) {
   try {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Notifications are a convenience; storage restrictions should not break the app.
+    // Ignored: the app must work when storage is blocked.
   }
 }
 
@@ -85,7 +85,7 @@ export function saveNotificationsEnabled(enabled: boolean) {
   try {
     localStorage.setItem(storageKey("notifications-enabled"), String(enabled));
   } catch {
-    // The preference should not prevent the notification center from working.
+    // Ignored: notifications must work when storage is blocked.
   }
   window.dispatchEvent(new Event("cashflow:notification-settings-updated"));
 }
@@ -248,6 +248,6 @@ export function markReminderSent(dateKey: string) {
   try {
     localStorage.setItem(storageKey("reminder-last-sent"), dateKey);
   } catch {
-    // In-memory interval guards still prevent repeated reminders during this visit.
+    // Ignored: the app must work when storage is blocked.
   }
 }

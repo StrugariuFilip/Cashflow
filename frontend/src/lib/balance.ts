@@ -1,9 +1,6 @@
 import type { Transaction } from "../types/transaction";
 
-/**
- * Running balance at the end of each ascending period key ("YYYY-MM" or "YYYY-MM-DD"), up to today.
- * The API balance counts transactions dated after today, so the current point does too.
- */
+/** The API balance includes future transactions, so the current point does too. */
 export function getBalanceSeries(transactions: Transaction[], keys: string[], today: string) {
   const sorted = [...transactions].sort((a, b) => a.transaction_date.localeCompare(b.transaction_date));
   let next = 0;

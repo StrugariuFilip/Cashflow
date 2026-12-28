@@ -1,71 +1,5 @@
 @import "tailwindcss";
 
-/* Varianta 1: Plum, Flamingo Pink, Electric Blue */
-/*
-@theme {
-  --color-background: #170d1d;
-  --color-surface: #24152d;
-  --color-border: #4a3554;
-  --color-text: #f8edf5;
-  --color-muted: #c9b9d1;
-  --color-primary: #ff82aa;
-  --color-primary-hover: #ffc2d8;
-  --color-accent: #5b8dff;
- 
-  --color-danger: #ff6b8a;
-}
-
-*/
-
-/* Varianta 2: Midnight Burgundy, Powder White, Amber Yellow */
-/*
-
-@theme {
-  --color-background: #260812;
-  --color-surface: #490d20;
-  --color-border: #79364a;
-  --color-text: #fffaf5;
-  --color-muted: #e2d3d1;
-  --color-primary: #ffc400;
-  --color-primary-hover: #ffda55;
-  --color-accent: #f5eee9;
-  --color-danger: #ff7185;
-}
-*/
-
-
-
-/* Varianta 4: Obsidian Black, Ice Grey, Racing Red */
-/*
-@theme {
-  --color-background: #111217;
-  --color-surface: #1b1d24;
-  --color-border: #3b3e48;
-  --color-text: #f5e5eb;
-  --color-muted: #c5c0c5;
-  --color-primary: #ef233c;
-  --color-primary-hover: #ff4b60;
-  --color-accent: #f5e5eb;
-  --color-danger: #ef233c;
-}
-*/
-
-/*Varianta 5: Deep Charcoal, Electric Violet, Acid Lime*/
-
-/*
-@theme {
-  --color-background: #18181c;
-  --color-surface: #222228;
-  --color-border: #3b3945;
-  --color-text: #f5f3f8;
-  --color-muted: #c4bfcc;
-  --color-primary: #723bfa;
-  --color-primary-hover: #8d63ff;
-  --color-accent: #b6f500;
-  --color-danger: #ff647c;
-}
-*/
-
 @theme {
   --color-background: #08070d;
   --color-surface: #15121d;
@@ -97,7 +31,7 @@
 
 html {
   scroll-behavior: smooth;
-  /* Short pages keep the scrollbar space, so the content does not shift between pages. */
+  /* Keeps the scrollbar space, so the content does not shift between pages. */
   scrollbar-gutter: stable;
 }
 
@@ -207,6 +141,37 @@ h3 {
   outline-offset: 3px;
 }
 
+/* The transparent outline still shows in high contrast mode. */
+.line-input {
+  border-bottom: 1px solid var(--color-border);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.line-input:is(:hover, :focus) {
+  border-color: var(--color-accent);
+  box-shadow: 0 1px 0 var(--color-accent);
+  outline-color: transparent;
+}
+
+/* Must outrank the general button feedback. */
+.shared-plan button.contribution-segment:not(:disabled) {
+  cursor: default;
+  box-shadow: none;
+  filter: none;
+}
+
+.shared-plan { --former-gray: oklch(from color-mix(in srgb, var(--color-muted) var(--former-mix, 75%), var(--color-surface)) l 0 0); }
+.former-member, .former-member .avatar-core { color: var(--former-gray); }
+.former-member .avatar-shell { filter: grayscale(1); }
+.former-member .avatar-shell *, .former-member .avatar-shell *::before, .former-member .avatar-shell *::after { animation: none !important; box-shadow: none !important; }
+.former-member .avatar-core { border-color: var(--former-gray); }
+.former-member .avatar-shell > :not(.avatar-core) { opacity: .5; }
+
+.contribution-segment:first-child > span { border-radius: 999px 0 0 999px; }
+.contribution-segment:last-child > span { border-radius: 0 999px 999px 0; }
+.contribution-segment:only-child > span { border-radius: 999px; }
+.contribution-segment:focus-visible { outline-offset: -1px; border-radius: 6px; }
+
 button,
 a {
   touch-action: manipulation;
@@ -216,7 +181,6 @@ a {
   transition: transform 240ms cubic-bezier(.2,.8,.2,1);
 }
 
-/* Logo and name colors. The defaults are Electric plum; every other theme uses its own tokens. */
 :root {
   --brand-ring: #ff8a2b;
   --brand-arrow: #9a5cff;
@@ -225,7 +189,7 @@ a {
 }
 :root[data-mode="light"] { --brand-arrow: #7827ff; --brand-ink: var(--color-text); }
 :root:is([data-theme="violet"], [data-theme="blue"], [data-theme="neon"]) { --brand-ring: var(--color-primary); --brand-arrow: var(--color-accent); }
-/* The dark Blue accent alone is too dim for the name on a dark background. */
+/* The dark Blue accent alone is too dim for the name. */
 :root[data-theme="blue"]:not([data-mode="light"], [data-reward-theme]) { --brand-arrow: color-mix(in srgb, var(--color-accent) 80%, white); }
 :root[data-reward-theme="gold-black"] { --brand-ring: #e0486f; --brand-arrow: #ffc46b; --brand-flow: #ff6b8f; }
 :root[data-mode="light"][data-reward-theme="gold-black"] { --brand-ring: var(--color-accent); --brand-arrow: #8a5a00; --brand-flow: var(--color-accent); }
@@ -255,7 +219,7 @@ h1,
   transition: opacity 300ms ease, visibility 300ms ease;
 }
 
-/* The primary color of dark Cherry Noir is purple, which the logo does not use. */
+/* The primary color here is purple, which the logo does not use. */
 :root[data-reward-theme="gold-black"]:not([data-mode="light"]) .startup-splash { --color-primary: var(--brand-ring); }
 
 .startup-splash.is-leaving {
@@ -400,13 +364,13 @@ h1,
   color: white;
 }
 
-/* These dark palettes have a light accent; a darker gradient keeps the white text readable. */
+/* These accents are light; a darker gradient keeps the white text readable. */
 :root:is([data-theme="violet"], [data-theme="neon"], [data-reward-theme]):not([data-mode="light"]) .dashboard-balance-card {
   --hero-start: color-mix(in srgb, var(--color-accent) 26%, black);
   --hero-end: color-mix(in srgb, var(--color-accent) 54%, black);
 }
 
-/* White is unreadable on the same light accents. */
+/* White is unreadable on these light accents. */
 :root:is([data-theme="violet"], [data-theme="neon"], [data-reward-theme]):not([data-mode="light"]) .bg-accent.text-white {
   color: var(--color-background);
 }
@@ -417,7 +381,7 @@ h1,
 }
 
 :root[data-mode="light"] .dashboard-flow-card {
-  /* A stronger tint would push the income and expense figures below 4.5:1. */
+  /* A stronger tint would push the figures below 4.5:1. */
   background: color-mix(in srgb, var(--color-accent) 4%, var(--color-surface));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, var(--color-border));
 }
@@ -515,29 +479,6 @@ h1,
 
 :not(.profile-orbit-frame-active):not(.profile-legend-frame-active) > .profile-avatar {
   box-shadow: none;
-}
-
-.profile-photo-panel {
-  border: 1px solid color-mix(in srgb, var(--color-border) 72%, transparent);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--color-background) 48%, transparent);
-  padding: 16px;
-  transition: border-color 220ms ease, background-color 220ms ease;
-}
-
-.profile-identity-card:hover .profile-photo-panel {
-  border-color: color-mix(in srgb, var(--color-accent) 25%, var(--color-border));
-  background: color-mix(in srgb, var(--color-accent) 4%, var(--color-background));
-}
-
-.profile-details-card,
-.profile-shortcut {
-  transition: transform 240ms cubic-bezier(.2,.8,.2,1), border-color 220ms ease, box-shadow 240ms ease;
-}
-
-.profile-shortcut:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
 }
 
 .notification-count {
@@ -929,7 +870,7 @@ h1,
   }
 }
 
-/* These two dark accents are too dim for text. 70% keeps 4.5:1 even on accent-tinted backgrounds. */
+/* These accents are too dim for text; 70% keeps 4.5:1. */
 :root:is([data-theme="flamingo"], [data-theme="blue"]):not([data-mode="light"], [data-reward-theme]) :is(
   .text-accent:not(.hover\:text-primary:hover), .hover\:text-accent:hover, .points-value, .reward-owned-badge, .reward-card-owned .reward-action-button,
   .palette-special-badge, .level-up-kicker, .level-up-unlock, .shared-history-title:not(.shared-history-title-legend), .plan-status-complete, .plan-completed-badge,
@@ -990,7 +931,6 @@ h1,
   .orbit-frame-avatar { animation: none; }
 }
 
-/* Category colors stay separate from the income and expense colors. */
 :root {
   --color-income: #4ade80;
   --color-expense: #ff6b6b;
@@ -1071,7 +1011,7 @@ input[type="number"] {
   --color-danger: #FF5C7A;
   --color-income: #FFC46B;
   --color-expense: #E4798F;
-  /* Income is gold here, so the duplicate warning is more orange. */
+  /* Income is gold here, so the warning is more orange. */
   --color-warning: #e8833a;
   --color-category-1: #A46BFF;
   --color-category-2: #FFC46B;
@@ -1087,13 +1027,11 @@ input[type="number"] {
   --color-chart-6: #E8D9A6;
 }
 
-/* Dialogs in dark Cherry Noir use gold for actions, as the pages do. */
 :root[data-reward-theme="gold-black"]:not([data-mode="light"]) [aria-modal="true"] {
   --color-primary: var(--color-accent);
   --color-primary-hover: color-mix(in srgb, var(--color-accent) 85%, white);
 }
 
-/* Level 10 legend frame */
 .legend-frame-avatar {
   position: relative;
   isolation: isolate;
@@ -1205,7 +1143,6 @@ input[type="number"] {
   .profile-legend-photo-shine { animation: none !important; }
 }
 
-/* Leaderboard hover + completed quest effects */
 .leaderboard-row {
   position: relative;
   margin-inline: -0.75rem;
@@ -1336,9 +1273,6 @@ input[type="number"] {
   .quest-complete::after,
   .quest-complete-icon { animation: none; }
 }
-/* ============================================================
-   Pointer + hover feedback for every enabled button
-   ============================================================ */
 button:not(:disabled),
 [role="button"]:not([aria-disabled="true"]),
 summary {
@@ -1358,9 +1292,6 @@ button:not(:disabled):active {
   filter: brightness(0.95);
 }
 
-/* ============================================================
-   Points value follows the active theme colors
-   ============================================================ */
 .points-value {
   color: var(--color-accent);
   background: none;
@@ -1371,9 +1302,6 @@ button:not(:disabled):active {
   font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================
-   Leaderboard rows + add friend button
-   ============================================================ */
 .leaderboard-row {
   border-radius: 0.9rem;
   transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
@@ -1402,9 +1330,6 @@ button:not(:disabled):active {
   transform: scale(1.12) rotate(-6deg);
 }
 
-/* ============================================================
-   Level 10 title badge - CashFlow Legend
-   ============================================================ */
 .legend-title-badge {
   position: relative;
   display: inline-flex;
@@ -1445,9 +1370,6 @@ button:not(:disabled):active {
   50% { box-shadow: 0 0 20px rgb(245 197 107 / 52%), 0 0 30px rgb(183 138 250 / 30%), inset 0 0 12px rgb(183 138 250 / 26%); }
 }
 
-/* ============================================================
-   Level 10 frame - Legend Aura with orbiting particles
-   ============================================================ */
 .legend-avatar-shell {
   isolation: isolate;
   overflow: visible;
@@ -1527,7 +1449,6 @@ button:not(:disabled):active {
 .legend-avatar-spark-7 { top: 24%; left: -4px; width: 4px; height: 4px; background: #dcbcff; box-shadow: 0 0 10px 2px rgb(183 138 250 / 85%); animation-delay: -2s, -2.4s; }
 .legend-avatar-spark-8 { top: -3px; right: 30%; width: 4px; height: 4px; animation-delay: -.6s, -2.8s; }
 
-/* Extra particles used by the large profile avatar */
 .legend-frame-spark-five { top: 6px; right: -6px; width: 5px; height: 5px; background: #b78afa; box-shadow: 0 0 12px 3px rgb(183 138 250 / 70%); animation-delay: -.3s; }
 .legend-frame-spark-six { bottom: -4px; right: 14px; width: 4px; height: 4px; background: #8fb2ff; box-shadow: 0 0 12px 3px rgb(91 141 255 / 70%); animation-delay: -1.1s; }
 .legend-frame-spark-seven { top: 48%; left: -7px; width: 4px; height: 4px; animation-delay: -1.9s; }
@@ -1545,9 +1466,6 @@ button:not(:disabled):active {
   50% { margin-top: -2px; margin-left: 1px; }
 }
 
-/* ============================================================
-   Level 10 reward cards (special card layout)
-   ============================================================ */
 @property --legend-card-angle {
   syntax: "<angle>";
   inherits: false;
@@ -1721,9 +1639,6 @@ button:not(:disabled):active {
   80%, 100% { background-position: -80% 0; }
 }
 
-/* ============================================================
-   Level ring - special look at max level
-   ============================================================ */
 .level-ring-number {
   color: var(--color-text);
 }
@@ -1740,9 +1655,6 @@ button:not(:disabled):active {
   filter: drop-shadow(0 0 6px color-mix(in srgb, var(--color-accent) 70%, transparent));
 }
 
-/* ============================================================
-   Quest complete badge
-   ============================================================ */
 .quest-complete {
   --quest-color: var(--color-accent);
   position: relative;
@@ -1810,9 +1722,6 @@ button:not(:disabled):active {
   92%, 100% { transform: translateX(130%); }
 }
 
-/* ============================================================
-   Level up animation
-   ============================================================ */
 .level-up-overlay {
   position: fixed;
   inset: 0;
@@ -1961,9 +1870,6 @@ button:not(:disabled):active {
   .level-up-overlay { opacity: 1; }
 }
 
-/* ============================================================
-   Shared savings history rows
-   ============================================================ */
 .shared-history-count {
   display: inline-flex;
   flex-shrink: 0;
@@ -2024,9 +1930,6 @@ button:not(:disabled):active {
   font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================
-   Shared plans - completed & over-limit states
-   ============================================================ */
 .shared-plan-card {
   isolation: isolate;
 }
@@ -2065,9 +1968,6 @@ button:not(:disabled):active {
   color: var(--color-expense);
 }
 
-/* ============================================================
-   Flow companion - answers from real data
-   ============================================================ */
 .pet-chat-log {
   display: flex;
   flex-direction: column;
@@ -2193,14 +2093,8 @@ button:not(:disabled):active {
   0%, 100% { opacity: 0.3; transform: translateY(0); }
   50% { opacity: 1; transform: translateY(-2px); }
 }
-/* ============================================================
-   Light mode guard
-   The dark palettes, including data-reward-theme, must never
-   leak into light mode. These rules sit at the end of the
-   stylesheet so the light values always win in light mode.
-   ============================================================ */
+/* Keep these rules last, so dark palettes never leak into light mode. */
 :root[data-mode="light"] {
-  /* Neutral grays tinted with the accent, so each palette in Settings colors the whole page. */
   --color-background: color-mix(in srgb, var(--color-accent) 5%, #e9e8ec);
   --color-surface: color-mix(in srgb, var(--color-accent) 2%, #f7f6f9);
   --color-border: color-mix(in srgb, var(--color-accent) 10%, #dad9df);
@@ -2258,7 +2152,6 @@ button:not(:disabled):active {
   --color-expense: #c22440;
 }
 
-/* Cherry Noir in light mode: warm cream, cherry for actions, gold for details. */
 :root[data-mode="light"][data-reward-theme="gold-black"] {
   --color-background: color-mix(in srgb, var(--color-accent) 3%, #f3ebdb);
   --color-surface: color-mix(in srgb, var(--color-accent) 1%, #fcf7ec);
@@ -2281,11 +2174,7 @@ button:not(:disabled):active {
   --color-chart-6: #8a6d2f;
 }
 
-/*
-   In light mode Cherry Noir keeps cherry for actions and links, but shows progress and
-   selected states in the gold of its dark palette. Elements without a matching ARIA state
-   opt in with the accent-mark class.
-*/
+/* Progress and selections are gold; elements without an ARIA state use accent-mark. */
 :root[data-mode="light"][data-reward-theme="gold-black"] :is(.accent-mark, .sidebar-link-active, .plan-status-complete, .plan-completed-badge, [role="progressbar"], [aria-pressed="true"], [aria-selected="true"], [aria-checked="true"]) {
   --color-accent: #ffc46b;
   --gold-text: #8a5a00;
@@ -2297,9 +2186,13 @@ button:not(:disabled):active {
 
 :root[data-mode="light"][data-reward-theme="gold-black"] :is(.border-accent\/55, .shared-plan-card-complete) { border-color: #d99a2b !important; }
 
+/* These two palettes have no light chart colors, so shared plans darken them. */
+:root[data-mode="light"] .shared-plan { --former-mix: 90%; }
+:root[data-mode="light"]:is([data-theme="flamingo"], [data-theme="violet"]):not([data-reward-theme]) .shared-plan { --contributor-shade: 30%; }
+
 :root[data-mode="light"] :is(.bg-cashflow-income, .bg-cashflow-expense) { color: white; }
 
-/* Faded text on small Rewards labels is too weak on the light palette. */
+/* Faded text is too weak on the light palette. */
 :root[data-mode="light"] .text-muted\/80 { color: var(--color-muted); }
 :root[data-mode="light"] .bg-primary .opacity-80 { opacity: 1; }
 
@@ -2332,9 +2225,6 @@ button:not(:disabled):active {
   box-shadow: 0 0 8px 2px rgb(201 138 18 / 72%);
 }
 
-/* ============================================================
-   Orbit frame - shared avatar look (header, friends, groups)
-   ============================================================ */
 .orbit-avatar-shell {
   isolation: isolate;
   overflow: visible;
@@ -2402,9 +2292,6 @@ button:not(:disabled):active {
   50% { opacity: 1; transform: scale(1.25); }
 }
 
-/* ============================================================
-   Friends & groups page
-   ============================================================ */
 .community-stat {
   display: flex;
   align-items: center;

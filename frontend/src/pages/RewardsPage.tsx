@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 
 import PageLayout from "../components/PageLayout";
+import TitleBadge from "../components/TitleBadge";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import {
@@ -12,7 +13,6 @@ import {
   getLevelInfo,
   getProfileFrameAvatarClass,
   getRewardStorageKey,
-  getRewardTitleName,
   LEGEND_FRAME_ID,
   LEVEL_TEN_TITLE_ID,
   MAX_LEVEL,
@@ -161,7 +161,7 @@ function readProgress(): PreviewProgress {
     if (!raw) return initial;
     const saved = JSON.parse(raw) as Partial<PreviewProgress> & { equippedRewardId?: string | null; streak?: number; weekCheckins?: number; lastCheckinDate?: string; challengeClaimed?: boolean };
 
-    // Keep progress created by the first preview version when its shape changes.
+    // Reads progress saved by the first preview version.
     let checkinDates = Array.isArray(saved.checkinDates)
       ? saved.checkinDates.filter((date): date is string => typeof date === "string")
       : initial.checkinDates;
@@ -792,20 +792,6 @@ function LevelRing({ info }: { info: LevelInfo }) {
       <span className="level-ring-number relative text-xl font-semibold tabular-nums">{String(info.level).padStart(2, "0")}</span>
     </div>
   );
-}
-
-function TitleBadge({ titleId }: { titleId?: string | null }) {
-  const name = getRewardTitleName(titleId);
-  if (!name) return null;
-  if (titleId === LEVEL_TEN_TITLE_ID) {
-    return (
-      <span className="legend-title-badge shrink-0" title="Level 10 exclusive title">
-        <StarIcon />
-        <span className="legend-title-text relative z-[1]">{name}</span>
-      </span>
-    );
-  }
-  return <span className="inline-flex shrink-0 rounded-full border border-accent/25 bg-accent/10 px-2 py-0.5 text-[10px] leading-4 font-semibold text-accent">{name}</span>;
 }
 
 function Avatar({ name, image, frameId, size = "md" }: { name: string; image: string | null; frameId?: string | null; size?: "sm" | "md" | "lg" }) {

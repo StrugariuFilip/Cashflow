@@ -31,7 +31,6 @@ import {
   type AppNotification,
 } from "../lib/notifications";
 
-/** The shared page frame: same width, padding, title position and spacing on every page. */
 export default function PageLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -92,7 +91,7 @@ export default function PageLayout({ title, actions, children }: { title: string
           }
         }
       } catch {
-        // Retry on the next poll.
+        // Ignored: the next poll tries again.
       }
     };
     void checkSocialUpdates();
@@ -139,7 +138,7 @@ export default function PageLayout({ title, actions, children }: { title: string
         }
         markReminderSent(dateKey);
       } catch {
-        // Retry on the next interval or when the user returns to the tab.
+        // Ignored: the next check tries again.
       } finally {
         checkingReminder = false;
       }
@@ -164,7 +163,7 @@ export default function PageLayout({ title, actions, children }: { title: string
           }
         }
       } catch {
-        // Retry on the next interval or when the user returns to the app.
+        // Ignored: the next check tries again.
       } finally {
         checkingGoalReminders = false;
       }
@@ -363,7 +362,7 @@ export default function PageLayout({ title, actions, children }: { title: string
         </button>
       </aside>
 
-      {/* Flow floats over the bottom corner, so the page ends above it. */}
+      {/* Flow covers the bottom corner, so the page ends above it. */}
       <section className={`min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6 ${petEnabled ? "pb-20 sm:pb-24 lg:pb-24" : ""}`}>
         <div className="mx-auto max-w-[1500px]">
           <header className={`relative mb-6 flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-surface px-4 py-4 text-center shadow-sm sm:flex-row sm:justify-between sm:gap-4 sm:px-5 sm:py-3 sm:text-left ${notificationsOpen ? "z-[130]" : "z-10"}`}>
@@ -467,7 +466,7 @@ export default function PageLayout({ title, actions, children }: { title: string
               </form>
             </div>
             <header className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              {/* The line is as tall as the buttons, so the title does not move when a page has none. */}
+              {/* As tall as the buttons, so the title stays in place on every page. */}
               <h1 className="text-3xl font-semibold tracking-tight text-text sm:leading-10.5">{title}</h1>
               {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
             </header>

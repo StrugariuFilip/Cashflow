@@ -99,7 +99,7 @@ function accountStorageKey() {
 export function getRewardStorageKey() {
   const key = accountStorageKey();
   try {
-    // Migrate the original single-browser preview once, so existing demo points remain visible.
+    // Moves points from the old shared key to the account once.
     if (key !== LEGACY_STORAGE_KEY && !localStorage.getItem(key)) {
       const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (legacy) {
@@ -108,7 +108,7 @@ export function getRewardStorageKey() {
       }
     }
   } catch {
-    // Storage can be unavailable in private browsing; callers still keep in-memory progress.
+    // Ignored: storage can be blocked in private browsing.
   }
   return key;
 }
@@ -129,11 +129,11 @@ function writeStoredRewards(progress: StoredRewards) {
     syncRewardCosmetics();
     window.dispatchEvent(new Event(REWARDS_UPDATED_EVENT));
   } catch {
-    // Keep the feature usable in memory if browser storage is unavailable.
+    // Ignored: rewards still work in memory when storage is blocked.
   }
 }
 
-/** Keeps the demo point balance locally and syncs verified XP claims to the account leaderboard. */
+/** Points stay in the browser; only XP claims checked by the server count on the leaderboard. */
 export function claimRewardOnServer(actionId: string) {
   const token = getToken();
   if (!token) return;
@@ -202,7 +202,6 @@ export function getRewardCosmetics() {
   };
 }
 
-/** Fills the title and frame this browser does not know yet from the account, then syncs. */
 async function loadServerCosmetics(token: string, accountKey: string) {
   if (loadingCosmeticsKey === accountKey) return;
   loadingCosmeticsKey = accountKey;
@@ -227,7 +226,7 @@ async function loadServerCosmetics(token: string, accountKey: string) {
     loadedCosmeticsKey = accountKey;
     syncRewardCosmetics();
   } catch {
-    // Not loaded, so nothing is synced; the next sync tries again.
+    // Ignored: nothing is synced until this loads; the next sync tries again.
   } finally {
     if (loadingCosmeticsKey === accountKey) loadingCosmeticsKey = "";
   }
@@ -237,7 +236,7 @@ export function syncRewardCosmetics() {
   const token = getToken();
   if (!token) return;
   const accountKey = accountStorageKey();
-  // A new browser has nothing equipped; syncing that would erase the title and frame on the server.
+  // Load first: syncing an empty browser would erase the title and frame on the server.
   if (loadedCosmeticsKey !== accountKey) {
     void loadServerCosmetics(token, accountKey);
     return;

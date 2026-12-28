@@ -28,7 +28,7 @@ function StartupGate() {
   );
 }
 
-// Before the first render, so the startup animation already uses the saved theme.
+// Before the first render, so the startup animation uses the saved theme.
 applyTheme(getSavedTheme());
 applyMode(getSavedMode());
 applyEquippedRewardTheme();

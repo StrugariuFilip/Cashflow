@@ -138,7 +138,7 @@ export default function TransactionsPage() {
     const headers = { Authorization: `Bearer ${getToken()}` };
     const [response, countResponse] = await Promise.all([
       fetch(`${API_URL}/api/v1/dashboard/summary`, { headers }),
-      // The summary has no count, and the list only returns the filtered one.
+      // The summary has no count, and the list returns only the filtered one.
       fetch(`${API_URL}/api/v1/transactions/history?page_size=1`, { headers }).catch(() => null),
     ]);
     if (!response.ok) throw new Error(await getErrorMessage(response));
@@ -359,7 +359,7 @@ export default function TransactionsPage() {
         return data.detail;
       }
     } catch {
-      // Some responses, such as DELETE 204, do not have a JSON body.
+      // Ignored: some responses, such as 204, have no JSON body.
     }
 
     return "Check the information and try again.";
@@ -389,7 +389,7 @@ export default function TransactionsPage() {
           const response = await fetch(`${API_URL}/api/v1/transactions`, { headers: { Authorization: `Bearer ${getToken()}` } });
           if (response.ok) existing = await response.json() as Transaction[];
         } catch {
-          // The import still works; the dialog says that duplicates were not checked.
+          // Ignored: the dialog says that duplicates were not checked.
         }
       }
       const duplicates = findDuplicateLines(preview.rows, existing ?? []);
@@ -412,7 +412,7 @@ export default function TransactionsPage() {
     });
   }
 
-  /** Refresh errors are shown apart, so a saved change never looks like a failed one. */
+  /** Shown apart, so a saved change never looks like a failed one. */
   async function refreshAfterChange(pageToLoad: number, budgetsError: string) {
     try {
       const history = await loadTransactions(pageToLoad, filter);

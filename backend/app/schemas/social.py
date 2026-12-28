@@ -85,6 +85,7 @@ class SocialGroupMemberResponse(BaseModel):
     role: str
     equipped_title_id: str | None = None
     equipped_profile_frame_id: str | None = None
+    contributed_amount: Decimal = Decimal("0.00")
 
 
 class SocialGroupActivityResponse(BaseModel):
@@ -111,6 +112,7 @@ class SocialGroupResponse(BaseModel):
     current_period_spending: Decimal
     progress_percentage: float
     members: list[SocialGroupMemberResponse]
+    former_members: list[SocialGroupMemberResponse] = Field(default_factory=list)
     created_at: datetime
 
 
