@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi, type MockInstance } from "vitest";
 
@@ -118,4 +118,88 @@ it("edits the name in the detail boxes", async () => {
   expect(await screen.findByRole("heading", { name: "Maria Pop" })).toBeInTheDocument();
   expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   expect(request.mock.calls.find(([, init]) => init?.method === "PATCH")?.[1]?.body).toBe(JSON.stringify({ first_name: "Maria", last_name: "Pop" }));
+});
+
+const owner = { user_id: 1, role: "owner" };
+const other = { user_id: 2, role: "member" };
+const groups = [
+  { id: 1, name: "Ski trip", members: [owner, other] },
+  { id: 2, name: "Only me", members: [owner] },
+  { id: 3, name: "Bo's group", members: [{ user_id: 2, role: "owner" }, { user_id: 1, role: "member" }] },
+];
+
+async function openDeleteDialog(deletion: object = { ok: true, status: 204 }) {
+  sessionStorage.setItem("cashflow_token", `x.${btoa(JSON.stringify({ sub: "1" }))}.x`);
+  const request = vi.fn(async (url: string, init?: RequestInit) => init?.method === "DELETE"
+    ? deletion
+    : { ok: true, json: async () => url.endsWith("/social/groups") ? groups : account });
+  vi.stubGlobal("fetch", request);
+  render(
+    <MemoryRouter initialEntries={["/profile"]}>
+      <Routes>
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/login" element={<p>Login page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+  const user = userEvent.setup();
+  const opener = await screen.findByRole("button", { name: "Delete account" });
+  await user.click(opener);
+  const dialog = within(screen.getByRole("alertdialog", { name: "Delete your account?" }));
+  const deletions = () => request.mock.calls.filter(([, init]) => init?.method === "DELETE");
+  return { user, opener, dialog, deletions };
+}
+
+it("names the shared groups that will be deleted and needs a password", async () => {
+  const { user, dialog } = await openDeleteDialog();
+  expect(await dialog.findByText("Ski trip")).toBeInTheDocument();
+  expect(dialog.queryByText("Only me")).not.toBeInTheDocument();
+  expect(dialog.queryByText("Bo's group")).not.toBeInTheDocument();
+
+  const confirm = dialog.getByRole("button", { name: "Delete account" });
+  expect(confirm).toBeDisabled();
+  expect(dialog.getByLabelText(/password/)).toHaveFocus();
+  await user.keyboard("secret");
+  expect(confirm).toBeEnabled();
+});
+
+it.each(["Escape", "Cancel"])("closes with %s without deleting anything", async (way) => {
+  const { user, opener, dialog, deletions } = await openDeleteDialog();
+  await user.keyboard("secret");
+  if (way === "Escape") await user.keyboard("{Escape}");
+  else await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+  expect(deletions()).toHaveLength(0);
+  await user.click(opener);
+  expect(screen.getByLabelText(/password/)).toHaveValue("");
+});
+
+it("keeps the account and the session when the password is wrong", async () => {
+  const { user, dialog } = await openDeleteDialog({ ok: false, status: 403, json: async () => ({ detail: "The password is incorrect." }) });
+  localStorage.setItem(getRewardStorageKey(), "{}");
+  await user.keyboard("wrong{Enter}");
+
+  expect(await dialog.findByRole("alert")).toHaveTextContent("The password is incorrect.");
+  expect(localStorage.getItem(getRewardStorageKey())).toBe("{}");
+  expect(sessionStorage.getItem("cashflow_token")).not.toBeNull();
+  expect(screen.queryByText("Login page")).not.toBeInTheDocument();
+});
+
+it("deletes the account, clears only its saved data and opens the login page", async () => {
+  const kept = { "cashflow_rewards_preview_v1:12": "{}", "cashflow:12:notifications": "[]", cashflow_color_mode: "light" };
+  Object.entries({ ...kept, "cashflow_rewards_preview_v1:1": "{}", "cashflow:1:notifications": "[]", "cashflow:1:reminder-settings": "{}" })
+    .forEach(([key, value]) => localStorage.setItem(key, value));
+  const { user, dialog, deletions } = await openDeleteDialog();
+  await user.keyboard("secret");
+  await user.click(dialog.getByRole("button", { name: "Delete account" }));
+
+  expect(await screen.findByText("Login page")).toBeInTheDocument();
+  expect(deletions()).toHaveLength(1);
+  expect(deletions()[0][0]).toMatch(/\/api\/v1\/users\/me$/);
+  expect(deletions()[0][1]?.body).toBe(JSON.stringify({ password: "secret" }));
+  expect({ ...localStorage }).toEqual(kept);
+  expect(sessionStorage.getItem("cashflow_token")).toBeNull();
+  expect(toast.success).toHaveBeenCalledWith("Your account has been deleted.");
 });

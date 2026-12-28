@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
@@ -10,6 +10,7 @@ import PageState from "../components/PageState";
 import TitleBadge from "../components/TitleBadge";
 import { API_URL } from "../lib/api";
 import { clearToken, getToken } from "../lib/auth";
+import { clearAccountStorage } from "../lib/notifications";
 import { getEquippedProfileFrame, getLevelInfo, getRewardCosmetics, getRewardStorageKey, LEGEND_FRAME_ID, MAX_LEVEL, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import { getShowRewardsTag, REWARDS_TAG_SETTING_EVENT } from "../lib/preferences";
 
@@ -20,6 +21,8 @@ type UserProfile = {
   email: string;
   avatar_data: string | null;
 };
+
+type OwnedGroup = { id: number; name: string; members: { user_id: number; role: string }[] };
 
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -67,7 +70,9 @@ export default function ProfilePage() {
   const [rewardTotals, setRewardTotals] = useState(readRewardTotals);
   const [profileFrame, setProfileFrame] = useState<string | null>(getEquippedProfileFrame);
   const [showRewardsTag, setShowRewardsTag] = useState(getShowRewardsTag);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const refreshTitle = () => setTitleId(getRewardCosmetics().equippedTitleId);
@@ -138,6 +143,18 @@ export default function ProfilePage() {
   function logout() {
     clearToken();
     toast.success("You have been logged out.");
+    navigate("/login", { replace: true });
+  }
+
+  const closeDeleteDialog = useCallback(() => {
+    setConfirmingDelete(false);
+    deleteButton.current?.focus();
+  }, []);
+
+  function finishAccountDeletion() {
+    clearAccountStorage();
+    clearToken();
+    toast.success("Your account has been deleted.");
     navigate("/login", { replace: true });
   }
 
@@ -463,11 +480,108 @@ export default function ProfilePage() {
         </div>
 
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs leading-5 text-muted">Your financial details stay private. The leaderboard shows only your name and XP.</p>
-          <button type="button" onClick={logout} className={`${dangerButtonClass} bg-surface!`}>Log out</button>
+          <p className="text-xs leading-5 text-muted">The leaderboard shows your name, photo, title, frame, and XP, but no amounts.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={logout} className={`${dangerButtonClass} bg-surface!`}>Log out</button>
+            <button ref={deleteButton} type="button" onClick={() => setConfirmingDelete(true)} className={`${dangerButtonClass} bg-surface!`}><TrashIcon />Delete account</button>
+          </div>
         </div>
       </div>}
+      {confirmingDelete && profile && <DeleteAccountDialog userId={profile.id} onClose={closeDeleteDialog} onDeleted={finishAccountDeletion} />}
     </PageLayout>
+  );
+}
+
+function DeleteAccountDialog({ userId, onClose, onDeleted }: { userId: number; onClose: () => void; onDeleted: () => void }) {
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [sharedGroups, setSharedGroups] = useState<OwnedGroup[]>([]);
+  const [groupsStatus, setGroupsStatus] = useState<"loading" | "ready" | "failed">("loading");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`${API_URL}/api/v1/social/groups`, { headers: { Authorization: `Bearer ${getToken()}` }, signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const groups = await response.json() as OwnedGroup[];
+        setSharedGroups(groups.filter((group) => group.members.length > 1 && group.members.some((member) => member.user_id === userId && member.role === "owner")));
+        setGroupsStatus("ready");
+      })
+      .catch(() => { if (!controller.signal.aborted) setGroupsStatus("failed"); });
+    return () => controller.abort();
+  }, [userId]);
+
+  useEffect(() => {
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape" && !deleting) onClose(); };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [deleting, onClose]);
+
+  async function deleteAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!password || deleting) return;
+    setDeleting(true);
+    setError("");
+    try {
+      const response = await fetch(`${API_URL}/api/v1/users/me`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${getToken()}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not delete your account.");
+      }
+      onDeleted();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not delete your account.");
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[230] flex justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) onClose(); }}>
+      <section role="alertdialog" aria-modal="true" aria-labelledby="delete-account-title" aria-describedby="delete-account-text" className="my-auto w-full max-w-md rounded-[24px] border border-border bg-surface p-6 shadow-2xl">
+        <h2 id="delete-account-title" className="text-xl font-bold text-text">Delete your account?</h2>
+        <div id="delete-account-text" className="mt-2 space-y-2 text-sm leading-6 text-muted">
+          <p>All your data will be permanently deleted: transactions, goals, budgets, rewards, friends, and your photo.</p>
+          <p>Groups you created will be deleted for every member. Your contributions to other groups will be removed from their totals.</p>
+        </div>
+        <div aria-live="polite" className="text-sm leading-6">
+          {groupsStatus === "loading" && <p className="mt-3 text-muted">Checking your groups…</p>}
+          {groupsStatus === "failed" && <p className="mt-3 text-danger">Could not check which of your groups have other members.</p>}
+          {sharedGroups.length > 0 && (
+            <div className="mt-3 rounded-xl border border-border/70 bg-background px-4 py-3">
+              <p className="font-semibold text-text">Groups you created that have other members:</p>
+              <ul className="mt-1 max-h-32 list-disc overflow-y-auto pl-5 text-text [overflow-wrap:anywhere]">
+                {sharedGroups.map((group) => <li key={group.id}>{group.name}</li>)}
+              </ul>
+            </div>
+          )}
+        </div>
+        <form onSubmit={deleteAccount} className="mt-4">
+          <label htmlFor="delete-account-password" className="block text-sm font-medium text-text">Enter your password to confirm</label>
+          <input
+            id="delete-account-password"
+            type="password"
+            autoFocus
+            autoComplete="current-password"
+            value={password}
+            disabled={deleting}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "delete-account-error" : undefined}
+            onChange={(event) => { setPassword(event.target.value); setError(""); }}
+            className="mt-2 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15 aria-invalid:border-danger"
+          />
+          {error && <p id="delete-account-error" role="alert" className="mt-1.5 text-sm text-danger">{error}</p>}
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" disabled={deleting} onClick={onClose} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-muted transition hover:border-accent hover:text-text disabled:cursor-not-allowed disabled:opacity-60">Cancel</button>
+            <button type="submit" disabled={!password || deleting} className="cursor-pointer rounded-xl bg-danger px-4 py-2.5 text-sm font-semibold text-background transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60">{deleting ? "Deleting…" : "Delete account"}</button>
+          </div>
+        </form>
+      </section>
+    </div>
   );
 }
 
