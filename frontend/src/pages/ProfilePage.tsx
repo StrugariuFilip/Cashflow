@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
+import Coins from "../components/Coins";
+import LevelSteps from "../components/LevelSteps";
 import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import TitleBadge from "../components/TitleBadge";
 import { API_URL } from "../lib/api";
 import { clearToken, getToken } from "../lib/auth";
-import { getEquippedProfileFrame, getRewardCosmetics, LEGEND_FRAME_ID, REWARDS_UPDATED_EVENT } from "../lib/rewards";
+import { getEquippedProfileFrame, getLevelInfo, getRewardCosmetics, getRewardStorageKey, LEGEND_FRAME_ID, MAX_LEVEL, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import { getShowRewardsTag, REWARDS_TAG_SETTING_EVENT } from "../lib/preferences";
 
 type UserProfile = {
@@ -21,9 +23,28 @@ type UserProfile = {
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
-const rowClass = "flex min-h-14 items-center justify-between gap-4 border-t border-border/70 py-1.5 text-[15px]";
-const valueClass = "min-w-0 text-right font-semibold text-text [overflow-wrap:anywhere]";
-const inputClass = "w-full min-w-0 max-w-xs rounded-xl border border-border bg-background px-3.5 py-2.5 text-right font-semibold text-text outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15";
+const cardClass = "min-w-0 rounded-[22px] border border-border/70 bg-surface";
+const headingClass = "page-title text-lg text-text";
+const boxClass = "block min-w-0 rounded-xl border border-border/70 bg-background px-4 py-3";
+const editableBoxClass = `${boxClass} transition focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15`;
+const labelClass = "block text-xs text-muted";
+const valueClass = "mt-1 block text-[15px] font-semibold text-text [overflow-wrap:anywhere]";
+const inputClass = "mt-1 block w-full min-w-0 bg-transparent text-[15px] font-semibold text-text outline-none";
+const buttonClass = "inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50";
+const outlineButtonClass = `${buttonClass} border-border text-text hover:border-accent/40 hover:text-accent`;
+const dangerButtonClass = `${buttonClass} border-current/50 bg-current/5 text-cashflow-expense hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current`;
+
+function readRewardTotals() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(getRewardStorageKey()) ?? "{}") as { points?: unknown; lifetimeXp?: unknown };
+    return {
+      coins: typeof saved.points === "number" ? saved.points : 0,
+      lifetimeXp: typeof saved.lifetimeXp === "number" ? saved.lifetimeXp : 0,
+    };
+  } catch {
+    return { coins: 0, lifetimeXp: 0 };
+  }
+}
 
 export default function ProfilePage() {
   const navigate = useNavigate();
@@ -37,28 +58,36 @@ export default function ProfilePage() {
   const [firstNameDraft, setFirstNameDraft] = useState("");
   const [lastNameDraft, setLastNameDraft] = useState("");
   const [removingPhoto, setRemovingPhoto] = useState(false);
+  const [requestingReset, setRequestingReset] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [selectedPhoto, setSelectedPhoto] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState("");
   const [titleId, setTitleId] = useState(() => getRewardCosmetics().equippedTitleId);
+  const [rewardTotals, setRewardTotals] = useState(readRewardTotals);
   const [profileFrame, setProfileFrame] = useState<string | null>(getEquippedProfileFrame);
   const [showRewardsTag, setShowRewardsTag] = useState(getShowRewardsTag);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const refreshTitle = () => setTitleId(getRewardCosmetics().equippedTitleId);
+    const refreshTotals = () => setRewardTotals(readRewardTotals());
     const refreshFrame = () => setProfileFrame(getEquippedProfileFrame());
     const refreshTagPreference = () => setShowRewardsTag(getShowRewardsTag());
     window.addEventListener(REWARDS_UPDATED_EVENT, refreshTitle);
     window.addEventListener(REWARDS_UPDATED_EVENT, refreshFrame);
+    window.addEventListener(REWARDS_UPDATED_EVENT, refreshTotals);
     window.addEventListener("storage", refreshTitle);
     window.addEventListener("storage", refreshFrame);
+    window.addEventListener("storage", refreshTotals);
     window.addEventListener(REWARDS_TAG_SETTING_EVENT, refreshTagPreference);
     window.addEventListener("storage", refreshTagPreference);
     return () => {
       window.removeEventListener(REWARDS_UPDATED_EVENT, refreshTitle);
       window.removeEventListener(REWARDS_UPDATED_EVENT, refreshFrame);
+      window.removeEventListener(REWARDS_UPDATED_EVENT, refreshTotals);
       window.removeEventListener("storage", refreshTitle);
       window.removeEventListener("storage", refreshFrame);
+      window.removeEventListener("storage", refreshTotals);
       window.removeEventListener(REWARDS_TAG_SETTING_EVENT, refreshTagPreference);
       window.removeEventListener("storage", refreshTagPreference);
     };
@@ -101,6 +130,7 @@ export default function ProfilePage() {
     ? `${profile.first_name.slice(0, 1)}${profile.last_name.slice(0, 1)}`.toUpperCase() || "C"
     : "C";
   const visiblePhoto = previewUrl || profile?.avatar_data || "";
+  const levelInfo = getLevelInfo(rewardTotals.lifetimeXp);
   const hasOrbitFrame = profileFrame === "orbit-frame";
   const hasLegendFrame = profileFrame === LEGEND_FRAME_ID;
 
@@ -226,6 +256,53 @@ export default function ProfilePage() {
     }
   }
 
+  async function requestPasswordReset() {
+    if (!profile) return;
+    setRequestingReset(true);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/auth/password-reset/request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: profile.email }),
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not request a password reset.");
+      }
+      toast.success("Password reset instructions are on their way.", { description: `Check ${profile.email} for the link.` });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not request a password reset.");
+    } finally {
+      setRequestingReset(false);
+    }
+  }
+
+  async function exportTransactions() {
+    setExporting(true);
+    try {
+      const response = await fetch(`${API_URL}/api/v1/transactions/export`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(typeof data.detail === "string" ? data.detail : "Could not export transactions.");
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "cashflow-transactions.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast.success("Transactions exported.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not export transactions.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <PageLayout title="Profile">
       {loading && <PageState kind="loading" title="Loading your profile" message="Fetching your account details…" />}
@@ -240,8 +317,8 @@ export default function ProfilePage() {
       )}
       {!loading && !loadError && !profile && <PageState kind="empty" title="No profile information available" message="Your account details could not be found." />}
       {!loading && !loadError && profile && <div className="space-y-5">
-        <section className="profile-identity-card rounded-[22px] border border-border/70 bg-surface px-4 py-6 sm:px-6">
-          <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+        <section className={`profile-identity-card rewards-hero ${cardClass}`}>
+          <div className="flex flex-col gap-5 px-4 py-6 sm:px-6 md:flex-row md:items-center md:justify-between">
             <div className="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-center sm:gap-6">
               <div className={`relative size-35 shrink-0 rounded-full p-1 ${hasLegendFrame ? "profile-legend-frame-active" : hasOrbitFrame ? "profile-orbit-frame-active" : ""}`}>
                 {hasOrbitFrame && (
@@ -280,15 +357,11 @@ export default function ProfilePage() {
               </div>
               <div className="min-w-0">
                 <h2 className="page-title text-3xl leading-tight tracking-tight text-text [overflow-wrap:anywhere] sm:text-4xl">{fullName || "Your account"}</h2>
-                <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">{profile.email}</p>
-                {showRewardsTag && <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <TitleBadge titleId={titleId} />
-                  <Link to="/rewards" className="rounded py-1 text-xs font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">View rewards <span aria-hidden="true">›</span></Link>
-                </div>}
+                {showRewardsTag && <div className="mt-3 flex"><TitleBadge titleId={titleId} large /></div>}
               </div>
             </div>
 
-            <div className="shrink-0 md:flex md:flex-col md:items-end">
+            <div className="shrink-0">
               <input
                 ref={fileInput}
                 type="file"
@@ -297,22 +370,21 @@ export default function ProfilePage() {
                 aria-label="Choose a profile photo"
                 onChange={(event) => choosePhoto(event.target.files?.[0])}
               />
-              <div className="flex flex-wrap items-center gap-1">
-                <button type="button" onClick={() => fileInput.current?.click()} disabled={savingPhoto || removingPhoto} className="cursor-pointer rounded-xl border border-border px-3.5 py-2.5 text-sm font-semibold text-text transition hover:border-accent/40 hover:text-accent disabled:cursor-not-allowed disabled:opacity-50">
-                  {profile.avatar_data ? "Change photo" : "Add a photo"}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => fileInput.current?.click()} disabled={savingPhoto || removingPhoto} title="JPG, PNG, or WebP · up to 2 MB" className={outlineButtonClass}>
+                  <CameraIcon />{profile.avatar_data ? "Change photo" : "Add a photo"}
                 </button>
                 {profile.avatar_data && !selectedPhoto && (
-                  <button type="button" onClick={removePhoto} disabled={savingPhoto || removingPhoto} className="cursor-pointer rounded-xl px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:text-danger md:-mr-3.5 disabled:cursor-not-allowed disabled:opacity-50">
-                    {removingPhoto ? "Removing…" : "Remove"}
+                  <button type="button" onClick={removePhoto} disabled={savingPhoto || removingPhoto} className={`profile-remove-button ${dangerButtonClass}`}>
+                    <TrashIcon />{removingPhoto ? "Removing…" : "Remove"}
                   </button>
                 )}
               </div>
-              <p className="mt-2 text-xs text-muted">JPG, PNG, or WebP · up to 2 MB</p>
             </div>
           </div>
 
           {selectedPhoto && (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-border/70 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border/70 px-4 py-4 sm:px-6">
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-text">{selectedPhoto.name}</p>
                 <p className="mt-1 text-xs text-muted">Preview ready · {(selectedPhoto.size / 1024).toFixed(0)} KB</p>
@@ -325,56 +397,94 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
-          <p className="mt-6 border-t border-border/70 pt-4 text-xs leading-5 text-muted">Your financial details stay private. The leaderboard shows only your name and XP.</p>
+          <div className="grid grid-cols-2 border-t border-border/70 md:grid-cols-[2fr_1fr_1fr_1fr] md:divide-x md:divide-border/70">
+            <div className="px-4 py-4 sm:px-6" role="progressbar" aria-label="Level progress" aria-valuemin={0} aria-valuemax={MAX_LEVEL} aria-valuenow={levelInfo.level} aria-valuetext={`Level ${levelInfo.level} of ${MAX_LEVEL}`}>
+              <p className="mb-3 text-xs text-muted">Level {levelInfo.level} of {MAX_LEVEL}</p>
+              <LevelSteps level={levelInfo.level} percent={levelInfo.progressPercent} />
+            </div>
+            <div className="border-l border-border/70 px-4 py-4 sm:px-6 md:border-l-0">
+              <p className="text-xs text-muted">Lifetime XP</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-text">{levelInfo.lifetimeXp.toLocaleString("en-US")}</p>
+            </div>
+            <div className="border-t border-border/70 px-4 py-4 sm:px-6 md:border-t-0">
+              <p className="text-xs text-muted">Coins</p>
+              <Coins value={rewardTotals.coins} size={20} className="mt-1 text-xl font-bold text-text" />
+            </div>
+            <div className="flex items-center border-t border-l border-border/70 px-4 py-4 sm:px-6 md:justify-center md:border-t-0 md:border-l-0">
+              <Link to="/rewards" className="profile-rewards-button rounded py-1 text-sm font-semibold whitespace-nowrap text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">View rewards <span aria-hidden="true">›</span></Link>
+            </div>
+          </div>
         </section>
 
-        <div className="grid gap-5 lg:grid-cols-[2fr_minmax(300px,1fr)]">
-          <section className="min-w-0 rounded-[22px] border border-border/70 bg-surface px-4 py-2 sm:px-6">
-            <div className="flex min-h-14 items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-text">Personal details</h2>
-              {!editingDetails && <button type="button" onClick={startEditingDetails} className="cursor-pointer rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-text transition hover:border-accent/40 hover:text-accent">Edit</button>}
-            </div>
-            <form onSubmit={saveProfileDetails}>
-              <label className={rowClass}>
-                <span className="shrink-0 text-muted">First name</span>
+        <section className={`${cardClass} px-4 py-5 sm:px-6`}>
+          <div className="flex min-h-10 items-center justify-between gap-3">
+            <h2 className={headingClass}>Personal details</h2>
+            {!editingDetails && <button type="button" onClick={startEditingDetails} className="cursor-pointer rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-text transition hover:border-accent/40 hover:text-accent">Edit</button>}
+          </div>
+          <form onSubmit={saveProfileDetails}>
+            <div className="mt-3 grid gap-3 md:grid-cols-3">
+              <label className={editingDetails ? editableBoxClass : boxClass}>
+                <span className={labelClass}>First name</span>
                 {editingDetails
                   ? <input autoFocus required maxLength={50} name="first_name" autoComplete="given-name" value={firstNameDraft} onChange={(event) => setFirstNameDraft(event.target.value)} className={inputClass} />
                   : <span className={valueClass}>{profile.first_name || "Not set"}</span>}
               </label>
-              <label className={rowClass}>
-                <span className="shrink-0 text-muted">Last name</span>
+              <label className={editingDetails ? editableBoxClass : boxClass}>
+                <span className={labelClass}>Last name</span>
                 {editingDetails
                   ? <input required maxLength={50} name="last_name" autoComplete="family-name" value={lastNameDraft} onChange={(event) => setLastNameDraft(event.target.value)} className={inputClass} />
                   : <span className={valueClass}>{profile.last_name || "Not set"}</span>}
               </label>
-              <div className={rowClass}>
-                <span className="shrink-0 text-muted">Email</span>
+              <div className={boxClass}>
+                <span className={labelClass}>Email</span>
                 <span className={valueClass}>{profile.email}</span>
               </div>
-              {editingDetails && (
-                <div className="flex justify-end gap-2 border-t border-border/70 py-3">
-                  <button type="button" onClick={() => setEditingDetails(false)} disabled={savingDetails} className="cursor-pointer rounded-xl px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-50">Cancel</button>
-                  <button type="submit" disabled={savingDetails} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 disabled:cursor-wait disabled:opacity-60">{savingDetails ? "Saving…" : "Save changes"}</button>
-                </div>
-              )}
-            </form>
-          </section>
-
-          <section className="flex min-w-0 flex-col rounded-[22px] border border-border/70 bg-surface px-4 py-2 sm:px-6">
-            <h2 className="flex min-h-14 items-center text-lg font-bold text-text">Account</h2>
-            <Link to="/settings" className={`${rowClass} group focus-visible:outline-2 focus-visible:outline-accent`}>
-              <span>
-                <span className="block font-semibold text-text transition group-hover:text-accent">Settings</span>
-                <span className="block text-sm text-muted">Theme, light mode and preferences</span>
-              </span>
-              <span className="text-muted" aria-hidden="true">›</span>
-            </Link>
-            <div className={`${rowClass} mt-auto`}>
-              <button type="button" onClick={logout} className="cursor-pointer rounded-xl border border-border px-3.5 py-2 text-sm font-semibold text-danger transition hover:border-danger/40 hover:bg-danger/10">Log out</button>
             </div>
-          </section>
+            {editingDetails && (
+              <div className="mt-4 flex justify-end gap-2">
+                <button type="button" onClick={() => setEditingDetails(false)} disabled={savingDetails} className="cursor-pointer rounded-xl px-3.5 py-2.5 text-sm font-semibold text-muted transition hover:text-text disabled:opacity-50">Cancel</button>
+                <button type="submit" disabled={savingDetails} className="cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 disabled:cursor-wait disabled:opacity-60">{savingDetails ? "Saving…" : "Save changes"}</button>
+              </div>
+            )}
+          </form>
+        </section>
+
+        <div className="grid gap-5 md:grid-cols-3">
+          <ActionCard icon={<path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0ZM6 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0Z" />} title="Settings" description="Theme, light mode and reminders.">
+            <Link to="/settings" className={`${outlineButtonClass} w-full`}>Open settings</Link>
+          </ActionCard>
+          <ActionCard icon={<path d="M4 16a4 4 0 1 0 8 0 4 4 0 0 0-8 0Zm7-3 8.5-8.5M16 8l2.5 2.5M13.5 10.5l1.5 1.5" />} title="Password" description="We send a reset link to your email.">
+            <button type="button" onClick={requestPasswordReset} disabled={requestingReset} className={`${outlineButtonClass} w-full`}>{requestingReset ? "Sending…" : "Send link"}</button>
+          </ActionCard>
+          <ActionCard icon={<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M4.5 19.5h15" />} title="Your data" description="All your transactions in one CSV file.">
+            <button type="button" onClick={exportTransactions} disabled={exporting} className={`${outlineButtonClass} w-full`}>{exporting ? "Exporting…" : "Export CSV"}</button>
+          </ActionCard>
+        </div>
+
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs leading-5 text-muted">Your financial details stay private. The leaderboard shows only your name and XP.</p>
+          <button type="button" onClick={logout} className={`${dangerButtonClass} bg-surface!`}>Log out</button>
         </div>
       </div>}
     </PageLayout>
   );
+}
+
+function ActionCard({ icon, title, description, children }: { icon: ReactNode; title: string; description: string; children: ReactNode }) {
+  return (
+    <section className={`${cardClass} flex flex-col p-5 sm:px-6`}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-6 text-accent">{icon}</svg>
+      <h2 className={`${headingClass} mt-3`}>{title}</h2>
+      <p className="mt-1 mb-4 text-sm leading-6 text-muted">{description}</p>
+      <div className="mt-auto">{children}</div>
+    </section>
+  );
+}
+
+function CameraIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5"><path d="M3 6.5h3L7.5 4h5L14 6.5h3v9.5H3V6.5Z" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /><circle cx="10" cy="11" r="2.5" stroke="currentColor" strokeWidth="1.5" /></svg>;
+}
+
+function TrashIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5"><path d="M4 6h12M8 6V4h4v2m2 0-.7 10H6.7L6 6m2.5 3v4m3-4v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }

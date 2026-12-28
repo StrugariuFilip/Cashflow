@@ -1,8 +1,10 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
+import { formatCategory } from "../lib/categories";
+import { getSeenFlowAlerts, markFlowAlertsSeen } from "../lib/notifications";
 
 type PetTransaction = {
   id: number;
@@ -39,10 +41,21 @@ type PetData = {
 };
 
 type PetAction = { label: string; to: string };
-type PetAnswer = { text: string; action?: PetAction };
+type PetSplit = { total: number; categories: [string, number][] };
+type PetAnswer = { text: string; action?: PetAction; split?: PetSplit };
 type PetExchange = { id: number; label: string; answer?: PetAnswer };
 type PetQuestion = "spending" | "goals" | "groups" | "tip";
-type Insight = { title: string; message: string; action: string; to: string };
+type Insight = { title: string; message: string; action: string; to: string; overLimit?: { name: string; limit: number; spent: number } };
+type PetMood = "normal" | "worried" | "happy";
+type PetSession = { token: string; data: PetData | null; loadedAt: number; attempted: boolean };
+
+let session: PetSession = { token: "", data: null, loadedAt: 0, attempted: false };
+
+function getSession() {
+  const token = getToken();
+  if (session.token !== token) session = { token, data: null, loadedAt: 0, attempted: false };
+  return session;
+}
 
 const FLOW_TIPS = [
   "Round every purchase up to the next ten and move the difference to a savings goal.",
@@ -92,8 +105,8 @@ function monthlyStats(transactions: PetTransaction[]) {
       income += value;
     }
   }
-  const topCategory = [...byCategory.entries()].sort((a, b) => b[1] - a[1])[0];
-  return { spent, income, expenseCount, topCategory };
+  const topCategories = [...byCategory.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  return { spent, income, expenseCount, topCategories, topCategory: topCategories[0] };
 }
 
 function isGroupComplete(group: PetGroup) {
@@ -102,6 +115,19 @@ function isGroupComplete(group: PetGroup) {
 
 function isGroupOverLimit(group: PetGroup) {
   return group.group_type === "spending" && toNumber(group.current_period_spending) > toNumber(group.target_amount);
+}
+
+function getMood(data: PetData | null): PetMood {
+  if (data?.groups.some(isGroupOverLimit)) return "worried";
+  return data?.groups.some(isGroupComplete) ? "happy" : "normal";
+}
+
+function getAlerts(data: PetData | null) {
+  if (!data) return [];
+  return [
+    ...data.groups.filter(isGroupOverLimit).map((group) => `limit:${group.id}:${monthKey()}`),
+    ...data.groups.filter(isGroupComplete).map((group) => `goal:${group.id}`),
+  ];
 }
 
 function getRouteTip(path: string): Insight {
@@ -173,11 +199,22 @@ function buildInsight(data: PetData | null, pathname: string): Insight {
   }
 
   if (overGroup) {
-    const over = toNumber(overGroup.current_period_spending) - toNumber(overGroup.target_amount);
+    const limit = toNumber(overGroup.target_amount);
+    const spent = toNumber(overGroup.current_period_spending);
     return {
-      title: "A group limit needs a look",
-      message: `“${overGroup.name}” is over its limit by ${currency(over)}. Open shared plans to see where the money went.`,
+      title: "Group limit passed",
+      message: `“${overGroup.name}” is over its limit by ${currency(spent - limit)}.`,
       action: "Open shared plans",
+      to: "/goals",
+      overLimit: { name: overGroup.name, limit, spent },
+    };
+  }
+
+  if (completedGroup) {
+    return {
+      title: "A shared goal is complete",
+      message: `“${completedGroup.name}” reached ${currency(toNumber(completedGroup.target_amount))}. Great work — start a new goal or celebrate with the group.`,
+      action: "View shared plans",
       to: "/goals",
     };
   }
@@ -199,15 +236,6 @@ function buildInsight(data: PetData | null, pathname: string): Insight {
       message: `You spent ${currency(stats.spent)} this month and logged ${currency(stats.income)} in income. Check your top category for easy savings.`,
       action: "Review transactions",
       to: "/transactions",
-    };
-  }
-
-  if (completedGroup) {
-    return {
-      title: "A shared goal is complete",
-      message: `“${completedGroup.name}” reached ${currency(toNumber(completedGroup.target_amount))}. Great work — start a new goal or celebrate with the group.`,
-      action: "View shared plans",
-      to: "/goals",
     };
   }
 
@@ -257,6 +285,7 @@ function answerQuestion(question: PetQuestion, data: PetData | null): PetAnswer 
     return {
       text: `You spent ${currency(stats.spent)} this month across ${stats.expenseCount} ${stats.expenseCount === 1 ? "expense" : "expenses"}.${top}${income}`,
       action: { label: "See transactions", to: "/transactions" },
+      split: { total: stats.spent, categories: stats.topCategories },
     };
   }
 
@@ -305,9 +334,17 @@ function answerQuestion(question: PetQuestion, data: PetData | null): PetAnswer 
   };
 }
 
+const questions: { question: PetQuestion; label: string; icon: string }[] = [
+  { question: "spending", label: "Spent this month?", icon: "M3 6.5h14v9H3zM3 9.5h14M6 12.8h3" },
+  { question: "goals", label: "My goals", icon: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 6.8a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4Z" },
+  { question: "groups", label: "Shared groups", icon: "M7.5 4.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5ZM2.8 16c.4-2.6 2.2-4 4.7-4s4.3 1.4 4.7 4M12.6 4.8a2.5 2.5 0 0 1 0 4.4M14.4 12.4c1.6.6 2.5 1.8 2.8 3.6" },
+  { question: "tip", label: "Give me a tip", icon: "M7.6 13.6c-1.5-1-2.4-2.5-2.4-4.3a4.8 4.8 0 0 1 9.6 0c0 1.8-.9 3.3-2.4 4.3v1.2H7.6zM8.3 17.3h3.4" },
+];
+
 export default function CashFlowPet() {
   const [open, setOpen] = useState(false);
-  const [data, setData] = useState<PetData | null>(null);
+  const [data, setData] = useState<PetData | null>(() => getSession().data);
+  const [seenAlerts, setSeenAlerts] = useState(getSeenFlowAlerts);
   const [loading, setLoading] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [exchanges, setExchanges] = useState<PetExchange[]>([]);
@@ -317,43 +354,54 @@ export default function CashFlowPet() {
   const logRef = useRef<HTMLDivElement | null>(null);
   const exchangeId = useRef(1);
   const timersRef = useRef<number[]>([]);
-  const loadedOnce = useRef(false);
-  const loadedAt = useRef(0);
 
-  const loadData = useCallback(async (signal: AbortSignal) => {
+  const loadData = useCallback(async (current: PetSession, signal: AbortSignal) => {
     setLoading(true);
     setLoadFailed(false);
     try {
-      const [transactions, goals, groups] = await Promise.allSettled([
+      const results = await Promise.allSettled([
         petFetch<PetTransaction[]>("/transactions", signal),
         petFetch<PetGoal[]>("/goals", signal),
         petFetch<PetGroup[]>("/social/groups", signal),
       ]);
       if (signal.aborted) return;
-      if (transactions.status === "rejected" && goals.status === "rejected" && groups.status === "rejected") {
-        throw new Error("Could not load your data.");
-      }
-      setData({
-        transactions: transactions.status === "fulfilled" ? transactions.value : [],
-        goals: goals.status === "fulfilled" ? goals.value : [],
-        groups: groups.status === "fulfilled" ? groups.value : [],
-      });
-      loadedOnce.current = true;
-      loadedAt.current = Date.now();
+      if (results.every((result) => result.status === "rejected")) throw new Error("Could not load your data.");
+      const [transactions, goals, groups] = results;
+      current.data = {
+        transactions: transactions.status === "fulfilled" && Array.isArray(transactions.value) ? transactions.value : [],
+        goals: goals.status === "fulfilled" && Array.isArray(goals.value) ? goals.value : [],
+        groups: groups.status === "fulfilled" && Array.isArray(groups.value) ? groups.value : [],
+      };
+      current.loadedAt = Date.now();
+      setData(current.data);
     } catch {
       if (!signal.aborted) setLoadFailed(true);
     } finally {
-      if (!signal.aborted) setLoading(false);
+      if (!signal.aborted) {
+        current.attempted = true;
+        setLoading(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    if (!open) return;
+    const current = getSession();
+    const stale = Date.now() - current.loadedAt > 20_000;
+    if (open ? !stale : current.attempted) return;
     const controller = new AbortController();
-    const stale = Date.now() - loadedAt.current > 20_000;
-    if (!loadedOnce.current || stale) void loadData(controller.signal);
+    void loadData(current, controller.signal);
     return () => controller.abort();
   }, [open, retryKey, loadData]);
+
+  const alerts = getAlerts(data);
+  const hasNewAlert = alerts.some((alert) => !seenAlerts.includes(alert));
+
+  useEffect(() => {
+    if (!open || !hasNewAlert) return;
+    const current = getAlerts(data);
+    markFlowAlertsSeen(current);
+    setSeenAlerts(current);
+  }, [open, hasNewAlert, data]);
 
   useEffect(() => {
     if (!open) return;
@@ -388,90 +436,83 @@ export default function CashFlowPet() {
   }
 
   const insight = buildInsight(data, pathname);
+  const mood = getMood(data);
   const showTyping = loading && !data && !loadFailed;
-  const chips: { question: PetQuestion; label: string }[] = [
-    { question: "spending", label: "Spent this month?" },
-    { question: "goals", label: "My goals" },
-    { question: "groups", label: "Shared groups" },
-    { question: "tip", label: "Give me a tip" },
-  ];
+  const closedLabel = hasNewAlert ? "Open Flow companion, 1 new message" : "Open Flow companion";
 
   return (
-    <div className="cashflow-pet fixed bottom-5 right-5 z-40 sm:bottom-7 sm:right-7">
+    <div className="cashflow-pet fixed bottom-5 right-5 z-40 flex flex-col items-end sm:bottom-7 sm:right-7">
       {open && (
         <section
-          className="pet-popover mb-3 w-[min(21.5rem,calc(100vw-2.5rem))] rounded-2xl border border-border bg-surface p-4 shadow-2xl"
+          className="pet-popover mb-3 flex w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-[28px] border border-border bg-surface"
           role="dialog"
           aria-modal="false"
           aria-labelledby="pet-title"
         >
-          <div className="flex items-center gap-3">
-            <PetCharacter className="pet-popover-character" />
+          <div className="pet-header flex shrink-0 items-center gap-3 p-4">
+            <PetCharacter className="pet-header-character" mood={mood} />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
-                <h2 id="pet-title" className="text-sm font-bold text-text">Flow</h2>
-                <span className="size-1.5 rounded-full bg-chart-3" aria-label="Online" />
-              </div>
-              <p className="mt-0.5 text-[11px] text-muted">Ask me about your money</p>
+              <h2 id="pet-title" className="page-title text-2xl leading-tight">Flow</h2>
+              <p className="mt-0.5 flex items-center gap-2 text-[13px]">
+                <span className="pet-online size-2 shrink-0 rounded-full" role="img" aria-label="Online" />
+                Ask me about your money
+              </p>
             </div>
             <button
               type="button"
               aria-label="Close Flow companion"
               onClick={() => setOpen(false)}
-              className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-background hover:text-text"
+              className="pet-close flex size-10 shrink-0 cursor-pointer items-center justify-center self-start rounded-xl"
             >
-              ×
+              <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4">
+                <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
             </button>
           </div>
 
-          <div ref={logRef} className="pet-chat-log themed-scrollbar mt-3" aria-live="polite">
-            {showTyping ? (
-              <div className="pet-bubble pet-bubble-flow"><TypingDots /></div>
-            ) : (
-              <div className="pet-bubble pet-bubble-flow">
-                <p className="pet-insight-title">{insight.title}</p>
-                <p>{insight.message}</p>
-                <Link to={insight.to} onClick={() => setOpen(false)} className="pet-answer-link">
-                  {insight.action}
-                  <ArrowIcon />
-                </Link>
-              </div>
-            )}
+          <div ref={logRef} className="pet-chat-log themed-scrollbar" aria-live="polite">
+            {showTyping ? <FlowBubble mood={mood}><TypingDots /></FlowBubble> : <InsightCard insight={insight} onOpen={() => setOpen(false)} />}
 
             {exchanges.map((exchange) => (
               <Fragment key={exchange.id}>
                 <div className="pet-bubble pet-bubble-user">{exchange.label}</div>
-                {exchange.answer ? (
-                  <div className="pet-bubble pet-bubble-flow">
-                    <p>{exchange.answer.text}</p>
-                    {exchange.answer.action && (
-                      <Link to={exchange.answer.action.to} onClick={() => setOpen(false)} className="pet-answer-link">
-                        {exchange.answer.action.label}
-                        <ArrowIcon />
-                      </Link>
-                    )}
-                  </div>
-                ) : (
-                  <div className="pet-bubble pet-bubble-flow"><TypingDots /></div>
-                )}
+                <FlowBubble mood={mood}>
+                  {exchange.answer ? (
+                    <>
+                      <p>{exchange.answer.text}</p>
+                      {exchange.answer.split && <SpendingSplit split={exchange.answer.split} />}
+                      {exchange.answer.action && (
+                        <Link to={exchange.answer.action.to} onClick={() => setOpen(false)} className="pet-answer-link">
+                          {exchange.answer.action.label}
+                          <ArrowIcon />
+                        </Link>
+                      )}
+                    </>
+                  ) : (
+                    <TypingDots />
+                  )}
+                </FlowBubble>
               </Fragment>
             ))}
           </div>
 
-          <div className="pet-chips mt-3">
-            {chips.map((chip) => (
+          <div className="pet-questions grid shrink-0 grid-cols-2 gap-2 border-t border-border p-4">
+            {questions.map((item) => (
               <button
-                key={chip.question}
+                key={item.question}
                 type="button"
                 disabled={pendingId !== null || showTyping}
-                onClick={() => ask(chip.question, chip.label)}
-                className="pet-chip"
+                onClick={() => ask(item.question, item.label)}
+                className="pet-question"
               >
-                {chip.label}
+                <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-[18px] shrink-0">
+                  <path d={item.icon} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {item.label}
               </button>
             ))}
             {loadFailed && (
-              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="pet-chip pet-chip-retry">
+              <button type="button" onClick={() => setRetryKey((value) => value + 1)} className="pet-question pet-question-retry col-span-2">
                 Try again
               </button>
             )}
@@ -481,15 +522,81 @@ export default function CashFlowPet() {
 
       <button
         type="button"
-        aria-label={open ? "Close Flow companion" : "Open Flow companion"}
+        aria-label={open ? "Close Flow companion" : closedLabel}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className={`pet-trigger group/pet flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface/95 p-1.5 pr-3 text-left shadow-xl backdrop-blur-xl ${open ? "is-open" : ""}`}
+        className={`pet-trigger relative flex size-[76px] cursor-pointer items-center justify-center rounded-full border bg-surface ${open ? "is-open" : ""}`}
       >
-        <PetCharacter className="pet-trigger-character" />
-        <span className="text-xs font-bold text-text">Flow</span>
-        <span className="pet-trigger-dot size-1.5 rounded-full bg-chart-3" aria-hidden="true" />
+        <PetCharacter className="pet-trigger-character" mood={mood} />
+        {hasNewAlert && !open && <span className="pet-badge" aria-hidden="true">1</span>}
       </button>
+    </div>
+  );
+}
+
+function InsightCard({ insight, onOpen }: { insight: Insight; onOpen: () => void }) {
+  const over = insight.overLimit;
+  return (
+    <div className={`pet-card ${over ? "pet-card-warning" : ""}`}>
+      <div className="flex items-center gap-2">
+        <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="pet-card-title size-[18px] shrink-0">
+          <path d={over ? "M10 3.5 17.5 16.5h-15zM10 8.5v3.6M10 14.4v.1" : "M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8z"} stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <p className="pet-card-title shrink-0 font-bold">{insight.title}</p>
+        {over && <p className="min-w-0 flex-1 truncate text-right text-muted">{over.name}</p>}
+      </div>
+      {over ? (
+        <>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
+            <span className="page-title text-[32px] leading-tight tabular-nums">+{currency(over.spent - over.limit)}</span>
+            <span className="text-muted">over the limit</span>
+          </p>
+          <div className="mt-2 flex h-2 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+            <span className="pet-bar-limit" style={{ width: `${(over.limit / over.spent) * 100}%` }} />
+            <span className="flex-1 bg-cashflow-expense" />
+          </div>
+          <div className="mt-2 flex flex-wrap justify-between gap-x-3 text-muted tabular-nums">
+            <span>Limit {currency(over.limit)}</span>
+            <span>Spent {currency(over.spent)}</span>
+          </div>
+        </>
+      ) : (
+        <p className="mt-2">{insight.message}</p>
+      )}
+      <Link to={insight.to} onClick={onOpen} className="pet-card-button">
+        {insight.action}
+        <ArrowIcon />
+      </Link>
+    </div>
+  );
+}
+
+function FlowBubble({ mood, children }: { mood: PetMood; children: ReactNode }) {
+  return (
+    <div className="flex items-end gap-2">
+      <PetCharacter className="pet-small-character" mood={mood} />
+      <div className="pet-bubble pet-bubble-flow">{children}</div>
+    </div>
+  );
+}
+
+function SpendingSplit({ split }: { split: PetSplit }) {
+  return (
+    <div className="mt-2.5">
+      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-border" aria-hidden="true">
+        {split.categories.map(([category, amount], index) => (
+          <span key={category} className={`pet-split-${index + 1}`} style={{ width: `${(amount / split.total) * 100}%` }} />
+        ))}
+      </div>
+      <ul className="mt-2 space-y-1 text-xs">
+        {split.categories.map(([category, amount], index) => (
+          <li key={category} className="flex items-center gap-2">
+            <span className={`pet-split-${index + 1} size-2 shrink-0 rounded-full`} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{formatCategory(category)}</span>
+            <span className="tabular-nums">{currency(amount)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -512,17 +619,26 @@ function ArrowIcon() {
   );
 }
 
-function PetCharacter({ className = "" }: { className?: string }) {
+function PetCharacter({ className, mood }: { className: string; mood: PetMood }) {
   return (
-    <span className={`pet-character ${className}`} aria-hidden="true">
+    <span className={`pet-character ${className}`} data-mood={mood} aria-hidden="true">
       <svg viewBox="0 0 64 64" fill="none" className="size-full">
         <path className="pet-body" d="M32 7c13.4 0 23 9.7 23 22.4v7.2C55 49.2 45.3 57 32 57S9 49.2 9 36.6v-7.2C9 16.7 18.6 7 32 7Z" />
         <path className="pet-fin" d="M24 9.2 19.5 4l8.8 2.4M40 9.2 44.5 4l-8.8 2.4" />
-        <g className="pet-eyes"><ellipse cx="24.5" cy="29" rx="2.5" ry="3.2" className="pet-eye" /><ellipse cx="39.5" cy="29" rx="2.5" ry="3.2" className="pet-eye" /></g>
-        <path className="pet-smile" d="M26 37c1.6 2.2 3.6 3.3 6 3.3s4.4-1.1 6-3.3" />
+        {mood === "happy" ? (
+          <path className="pet-smile" d="M21 30.5c.7-2.5 1.9-3.7 3.5-3.7s2.8 1.2 3.5 3.7M36 30.5c.7-2.5 1.9-3.7 3.5-3.7s2.8 1.2 3.5 3.7" />
+        ) : (
+          <g className="pet-eyes"><ellipse cx="24.5" cy="29" rx="2.5" ry="3.2" className="pet-eye" /><ellipse cx="39.5" cy="29" rx="2.5" ry="3.2" className="pet-eye" /></g>
+        )}
+        {mood === "worried" && <path className="pet-smile" d="m20 23.6 7-3M44 23.6l-7-3" />}
+        {mood === "normal" && <path className="pet-smile" d="M26 37c1.6 2.2 3.6 3.3 6 3.3s4.4-1.1 6-3.3" />}
+        {mood === "worried" && <path className="pet-smile" d="M26.5 40c1.4-2.3 3.2-3.4 5.5-3.4s4.1 1.1 5.5 3.4" />}
+        {mood === "happy" && <path className="pet-grin" d="M24.5 35h15c-.6 4.6-3.4 7-7.5 7s-6.9-2.4-7.5-7Z" />}
         <path className="pet-cheek" d="M16.8 35.5h3.4m23.6 0h3.4" />
-        <path className="pet-curve" d="m23 48 5-4 4 2.8 8-9" />
-        <circle className="pet-curve-dot" cx="40" cy="37.8" r="1.8" />
+        <g transform={mood === "normal" ? undefined : "translate(6.4 14) scale(.8)"}>
+          <path className="pet-curve" d="m23 48 5-4 4 2.8 8-9" />
+          <circle className="pet-curve-dot" cx="40" cy="37.8" r="1.8" />
+        </g>
       </svg>
     </span>
   );

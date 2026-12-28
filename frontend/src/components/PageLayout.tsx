@@ -6,7 +6,7 @@ import { clearToken } from "../lib/auth";
 import { getToken } from "../lib/auth";
 import { API_URL } from "../lib/api";
 import { getGreeting } from "../lib/greeting";
-import { applyMode, getSavedMode, type ColorMode } from "../lib/preferences";
+import { applyMode, COLOR_MODE_EVENT, getSavedMode, type ColorMode } from "../lib/preferences";
 import { applyEquippedRewardTheme, getEquippedProfileFrame, getProfileFrameAvatarClass, LEGEND_FRAME_ID, ORBIT_FRAME_ID, REWARDS_UPDATED_EVENT } from "../lib/rewards";
 import CashFlowPet from "./CashFlowPet";
 import CashFlowMark from "./CashFlowMark";
@@ -31,7 +31,7 @@ import {
   type AppNotification,
 } from "../lib/notifications";
 
-export default function PageLayout({ title, actions, children }: { title: string; actions?: ReactNode; children: ReactNode }) {
+export default function PageLayout({ title, summary, actions, children }: { title: string; summary?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -50,6 +50,12 @@ export default function PageLayout({ title, actions, children }: { title: string
 
   useEffect(() => setSearch(searchParams.get("search") ?? ""), [searchParams]);
   useEffect(() => setMobileMenuOpen(false), [location.pathname]);
+
+  useEffect(() => {
+    const refreshMode = () => setMode(getSavedMode());
+    window.addEventListener(COLOR_MODE_EVENT, refreshMode);
+    return () => window.removeEventListener(COLOR_MODE_EVENT, refreshMode);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -363,7 +369,7 @@ export default function PageLayout({ title, actions, children }: { title: string
       </aside>
 
       {/* Flow covers the bottom corner, so the page ends above it. */}
-      <section className={`min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6 ${petEnabled ? "pb-20 sm:pb-24 lg:pb-24" : ""}`}>
+      <section className={`min-w-0 flex-1 px-3 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-6 ${petEnabled ? "pb-24 sm:pb-28 lg:pb-28" : ""}`}>
         <div className="mx-auto max-w-[1500px]">
           <header className={`relative mb-6 flex flex-col items-center gap-3 rounded-2xl border border-border/70 bg-surface px-4 py-4 text-center shadow-sm sm:flex-row sm:justify-between sm:gap-4 sm:px-5 sm:py-3 sm:text-left ${notificationsOpen ? "z-[130]" : "z-10"}`}>
             <div className="min-w-0 max-w-full sm:min-w-[170px]">
@@ -467,7 +473,10 @@ export default function PageLayout({ title, actions, children }: { title: string
             </div>
             <header className="mb-5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
               {/* As tall as the buttons, so the title stays in place on every page. */}
-              <h1 className="text-3xl font-semibold tracking-tight text-text sm:leading-10.5">{title}</h1>
+              <div className="min-w-0">
+                <h1 className="text-3xl font-semibold tracking-tight text-text sm:leading-10.5">{title}</h1>
+                {summary && <p className="mt-1 text-sm text-muted">{summary}</p>}
+              </div>
               {actions && <div className="flex w-full flex-wrap gap-2 sm:w-auto">{actions}</div>}
             </header>
             {children}

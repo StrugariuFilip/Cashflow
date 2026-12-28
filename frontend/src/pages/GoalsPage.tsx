@@ -8,7 +8,7 @@ import DatePicker from "../components/DatePicker";
 import ThemedSelect from "../components/ThemedSelect";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
-import { awardRewardOnce, COMPLETED_GOAL_POINTS, FIRST_BUDGET_POINTS, FIRST_GOAL_POINTS, getRewardTitleName, markRewardActionClaimed } from "../lib/rewards";
+import { awardRewardOnce, COMPLETED_GOAL_POINTS, FIRST_BUDGET_POINTS, FIRST_GOAL_POINTS, formatReward, getRewardTitleName, markRewardActionClaimed } from "../lib/rewards";
 import {
   addGoalCompletedNotification,
   getDaysUntilDate,
@@ -234,14 +234,14 @@ export default function GoalsPage() {
         const rewardEarned = awardRewardOnce(`goal-completed:${savedGoal.id}`, COMPLETED_GOAL_POINTS);
         toast.success("Savings goal completed", {
           description: rewardEarned
-            ? `${savedGoal.title} reached its target · +${COMPLETED_GOAL_POINTS} points and XP.`
+            ? `${savedGoal.title} reached its target · ${formatReward(COMPLETED_GOAL_POINTS)}.`
             : `${savedGoal.title} reached its target.`,
         });
       } else {
         const firstGoalReward = !editingGoal && goals.length === 0
           && awardRewardOnce("first-goal-created", FIRST_GOAL_POINTS);
         toast.success(editingGoal ? "Savings goal updated." : "Savings goal created.", firstGoalReward
-          ? { description: `First savings goal bonus · +${FIRST_GOAL_POINTS} points and XP.` }
+          ? { description: `First savings goal bonus · ${formatReward(FIRST_GOAL_POINTS)}.` }
           : undefined);
       }
       setDialog(null);
@@ -266,7 +266,7 @@ export default function GoalsPage() {
       const firstBudgetReward = !editingBudget && !budgets.some((budget) => !budget.is_shared)
         && awardRewardOnce("first-budget-created", FIRST_BUDGET_POINTS);
       toast.success(editingBudget ? "Monthly limit updated." : "Monthly limit created.", firstBudgetReward
-        ? { description: `First monthly limit bonus · +${FIRST_BUDGET_POINTS} points and XP.` }
+        ? { description: `First monthly limit bonus · ${formatReward(FIRST_BUDGET_POINTS)}.` }
         : undefined);
       setDialog(null);
       await loadData();
@@ -296,7 +296,7 @@ export default function GoalsPage() {
         const rewardEarned = awardRewardOnce(`goal-completed:${savedGoal.id}`, COMPLETED_GOAL_POINTS);
         toast.success("Savings goal completed", {
           description: rewardEarned
-            ? `${savedGoal.title} reached its target · +${COMPLETED_GOAL_POINTS} points and XP.`
+            ? `${savedGoal.title} reached its target · ${formatReward(COMPLETED_GOAL_POINTS)}.`
             : `${savedGoal.title} reached its target.`,
         });
       }
@@ -622,7 +622,7 @@ export default function GoalsPage() {
                         <button type="submit" disabled={savingSharedPlanId === plan.id} className="col-span-2 cursor-pointer rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60 sm:col-span-1">{savingSharedPlanId === plan.id ? "Adding…" : "Add savings"}</button>
                       </form>}
                       <div className="mt-3 text-right">
-                        <button type="button" onClick={() => setSharedPlanAction({ plan, action: isOwner ? "delete" : "leave" })} aria-label={`${isOwner ? "Delete" : "Leave"} group ${plan.name}`} className="cursor-pointer rounded py-1.5 text-xs font-semibold text-danger underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger">{isOwner ? "Delete group" : "Leave group"}</button>
+                        <button type="button" onClick={() => setSharedPlanAction({ plan, action: isOwner ? "delete" : "leave" })} aria-label={`${isOwner ? "Delete" : "Leave"} group ${plan.name}`} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-current/50 bg-current/5 px-3 text-xs font-semibold text-cashflow-expense transition hover:bg-current/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">{isOwner ? <TrashIcon /> : <LeaveIcon />}{isOwner ? "Delete group" : "Leave group"}</button>
                       </div>
                     </div>
                   </article>;
@@ -733,6 +733,14 @@ function CalendarClockIcon() {
 
 function GoalCompletedIcon() {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="size-3.5"><path d="m5 12 4.2 4.2L19 6.5"/><path d="M12 2.8v2M21.2 12h-2M4.8 12h-2"/></svg>;
+}
+
+function TrashIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5"><path d="M4 6h12M8 6V4h4v2m2 0-.7 10H6.7L6 6m2.5 3v4m3-4v4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+function LeaveIcon() {
+  return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5"><path d="M8 4H4v12h4m3-3 3-3-3-3m3 3H7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 function ShowAllButton({ open, label, onClick }: { open: boolean; label: string; onClick: () => void }) {

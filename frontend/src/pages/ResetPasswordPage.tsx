@@ -2,8 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 
-import CashFlowMark from "../components/CashFlowMark";
-import CashFlowName from "../components/CashFlowName";
+import AuthLayout, { LockIcon } from "../components/AuthLayout";
 import { API_URL } from "../lib/api";
 
 function getError(detail: unknown): string | null {
@@ -65,28 +64,19 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-10 text-text">
-
-      <section className="relative w-full max-w-md">
-        <form onSubmit={submit} className="rounded-[2rem] border border-border/70 bg-surface/95 p-6 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9">
-          <div className="flex items-center gap-3">
-            <CashFlowMark size={36} />
-            <div>
-              <p className="text-xl leading-6"><CashFlowName /></p>
-              <p className="mt-0.5 text-[11px] text-muted">Secure account recovery</p>
-            </div>
+    <AuthLayout>
+      <h1 className="text-3xl leading-tight tracking-tight sm:text-4xl">Choose a new password</h1>
+      <p className="mt-2 text-sm leading-6 text-muted">Use a new password with at least 8 characters. This link can only be used once.</p>
+      <form onSubmit={submit}>
+        {!resetToken ? (
+          <div className="mt-6 rounded-xl border border-danger/30 bg-danger/5 p-4 text-sm leading-6 text-text">
+            This reset link is missing its token. <Link to="/login" className="auth-link">Request another link</Link> from the login page.
           </div>
-
-          <h1 className="mt-8 text-3xl font-bold tracking-tight">Choose a new password</h1>
-          <p className="mt-2 text-sm leading-6 text-muted">Use a new password with at least 8 characters. This link can only be used once.</p>
-
-          {!resetToken ? (
-            <div className="mt-6 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-sm leading-6 text-text">
-              This reset link is missing its token. <Link to="/login" className="font-semibold text-accent hover:text-primary">Request another link</Link> from the login page.
-            </div>
-          ) : (
-            <>
-              <label className="mb-2 mt-7 block text-sm font-medium" htmlFor="new-password">New password</label>
+        ) : (
+          <>
+            <label className="mb-2 mt-7 block text-sm font-medium" htmlFor="new-password">New password</label>
+            <div className="relative">
+              <LockIcon />
               <input
                 id="new-password"
                 name="new_password"
@@ -98,10 +88,13 @@ export default function ResetPasswordPage() {
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="At least 8 characters"
-                className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="auth-input pl-11 pr-4"
               />
+            </div>
 
-              <label className="mb-2 mt-5 block text-sm font-medium" htmlFor="confirm-new-password">Confirm new password</label>
+            <label className="mb-2 mt-5 block text-sm font-medium" htmlFor="confirm-new-password">Confirm new password</label>
+            <div className="relative">
+              <LockIcon />
               <input
                 id="confirm-new-password"
                 name="confirm_new_password"
@@ -113,20 +106,20 @@ export default function ResetPasswordPage() {
                 value={confirmation}
                 onChange={(event) => setConfirmation(event.target.value)}
                 placeholder="Enter the same password again"
-                className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
+                className="auth-input pl-11 pr-4"
               />
+            </div>
 
-              <button type="submit" disabled={loading} className="mt-7 w-full cursor-pointer rounded-xl bg-primary px-4 py-3.5 font-semibold text-background shadow-lg shadow-primary/15 transition hover:-translate-y-0.5 hover:bg-primary-hover disabled:cursor-wait disabled:opacity-60">
-                {loading ? "Updating password…" : "Update password"}
-              </button>
-            </>
-          )}
+            <button type="submit" disabled={loading} className="auth-submit mt-6">
+              {loading ? "Updating password…" : "Update password"}
+            </button>
+          </>
+        )}
 
-          <p className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted">
-            Remembered your password? <Link to="/login" className="font-semibold text-primary transition hover:text-primary-hover">Back to log in</Link>
-          </p>
-        </form>
-      </section>
-    </main>
+        <p className="mt-5 text-center text-sm text-muted">
+          Remembered your password? <Link to="/login" className="auth-link">Back to log in</Link>
+        </p>
+      </form>
+    </AuthLayout>
   );
 }

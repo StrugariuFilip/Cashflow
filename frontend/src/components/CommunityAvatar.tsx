@@ -1,7 +1,7 @@
 import { getProfileFrameAvatarClass, LEGEND_FRAME_ID, ORBIT_FRAME_ID } from "../lib/rewards";
 
-export default function CommunityAvatar({ name, image, frameId = null, large = false, tiny = false }: { name: string; image?: string | null; frameId?: string | null; large?: boolean; tiny?: boolean }) {
-  const size = tiny ? "size-7 text-[10px]" : large ? "size-14 text-lg" : "size-10 text-sm";
+export default function CommunityAvatar({ name, image, frameId = null, large = false, tiny = false, xl = false }: { name: string; image?: string | null; frameId?: string | null; large?: boolean; tiny?: boolean; xl?: boolean }) {
+  const size = xl ? "size-20 text-2xl sm:size-28 sm:text-3xl" : tiny ? "size-7 text-[10px]" : large ? "size-14 text-lg" : "size-10 text-sm";
   const isLegend = frameId === LEGEND_FRAME_ID;
   const isOrbit = frameId === ORBIT_FRAME_ID;
   const initials = name.split(" ").filter(Boolean).map((part) => part[0] ?? "").slice(0, 2).join("").toUpperCase() || "?";

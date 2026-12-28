@@ -10,7 +10,7 @@ import ThemedSelect from "../components/ThemedSelect";
 import { CSV_IMPORT_LIMIT, findDuplicateLines, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
 import type { CategoryBudget } from "../types/financial";
 import { addBudgetOverrunNotification, getDaysUntilDate } from "../lib/notifications";
-import { awardRewardOnce, DAILY_TRANSACTION_QUEST_POINTS, getDailyTransactionQuestActionId } from "../lib/rewards";
+import { awardRewardOnce, DAILY_TRANSACTION_QUEST_POINTS, formatReward, getDailyTransactionQuestActionId } from "../lib/rewards";
 import { API_URL } from "../lib/api";
 import { getToken } from "../lib/auth";
 import {
@@ -455,7 +455,7 @@ export default function TransactionsPage() {
       toast.success(`${imported.length} ${imported.length === 1 ? "transaction" : "transactions"} imported.`, {
         description: [
           skippedCount ? `${skippedCount} ${skippedCount === 1 ? "row was" : "rows were"} skipped.` : "Your transaction history has been updated.",
-          dailyQuestEarned ? `Daily transaction quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} points and XP.` : "",
+          dailyQuestEarned ? `Daily transaction quest complete · ${formatReward(DAILY_TRANSACTION_QUEST_POINTS)}.` : "",
         ].filter(Boolean).join(" "),
       });
 
@@ -570,7 +570,7 @@ export default function TransactionsPage() {
           addBudgetOverrunNotification(savedTransaction.id, label, formatAmount(budget.overBy));
         });
         toast.warning("Expense recorded above your limit", {
-          description: `${checkedBudget.is_shared ? `${checkedBudget.group_name} · ` : ""}${checkedBudget.category} is now ${formatAmount(budgetExceededBy)} over its monthly limit.${dailyQuestEarned ? ` Daily quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} pts and XP.` : ""}`,
+          description: `${checkedBudget.is_shared ? `${checkedBudget.group_name} · ` : ""}${checkedBudget.category} is now ${formatAmount(budgetExceededBy)} over its monthly limit.${dailyQuestEarned ? ` Daily quest complete · ${formatReward(DAILY_TRANSACTION_QUEST_POINTS)}.` : ""}`,
         });
       }
 
@@ -588,7 +588,7 @@ export default function TransactionsPage() {
               ? "Transaction replaced."
               : "Transaction updated.",
           !isEditing && dailyQuestEarned
-            ? { description: `Daily transaction quest complete · +${DAILY_TRANSACTION_QUEST_POINTS} points and XP.` }
+            ? { description: `Daily transaction quest complete · ${formatReward(DAILY_TRANSACTION_QUEST_POINTS)}.` }
             : undefined,
         );
       }

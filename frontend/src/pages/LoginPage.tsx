@@ -2,10 +2,12 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { toast } from "sonner";
 
-import CashFlowMark from "../components/CashFlowMark";
-import CashFlowName from "../components/CashFlowName";
+import AuthLayout, { LockIcon } from "../components/AuthLayout";
 import { API_URL } from "../lib/api";
 import { getToken, saveToken } from "../lib/auth";
+
+const LEAVE_ANIMATION_MS = 520;
+const CARDS_ANIMATE_QUERY = "(min-width: 1100px) and (prefers-reduced-motion: no-preference)";
 
 type FieldErrors = {
   firstName?: string;
@@ -49,6 +51,7 @@ export default function LoginPage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
   const [resetNotice, setResetNotice] = useState("");
+  const [leaving, setLeaving] = useState(false);
 
   if (getToken()) return <Navigate to="/dashboard" replace />;
 
@@ -87,6 +90,17 @@ export default function LoginPage() {
 
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
+  }
+
+  async function openDashboard(token: string, message: string) {
+    if (window.matchMedia(CARDS_ANIMATE_QUERY).matches) {
+      setLeaving(true);
+      await new Promise((resolve) => window.setTimeout(resolve, LEAVE_ANIMATION_MS));
+    }
+
+    saveToken(token);
+    toast.success(message);
+    navigate("/dashboard");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -172,16 +186,13 @@ export default function LoginPage() {
           );
         }
 
-        saveToken(loginData.access_token);
-        toast.success("Your account is ready. You are now logged in.");
-        navigate("/dashboard");
+        await openDashboard(loginData.access_token, "Your account is ready. You are now logged in.");
         return;
       }
 
-      saveToken(data.access_token);
-      toast.success("You are now logged in.");
-      navigate("/dashboard");
+      await openDashboard(data.access_token, "You are now logged in.");
     } catch (err) {
+      setLeaving(false);
       toast.error(err instanceof Error ? err.message : "A connection error occurred.");
     } finally {
       setLoading(false);
@@ -218,385 +229,282 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-background text-text">
-
-      <div className="relative mx-auto grid min-h-screen max-w-6xl items-center gap-12 px-4 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
-        <aside className="hidden lg:block">
-          <h1 className="max-w-xl text-5xl font-bold leading-[1.08] tracking-tight xl:text-6xl">
-            Your money,
-            <br />
-            <span className="text-accent">
-              in perspective.
-            </span>
-          </h1>
-          <p className="mt-6 max-w-lg text-lg leading-8 text-muted">
-            Keep income and expenses organized, understand your habits, and make
-            your next financial decision with more confidence.
-          </p>
-
-          <div className="mt-10 max-w-lg rounded-3xl border border-border/70 bg-surface/80 p-6 shadow-2xl shadow-black/20 backdrop-blur">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-semibold text-text">A clearer overview</p>
-                <p className="mt-1 text-xs text-muted">
-                  Your activity, organized in one place
-                </p>
-              </div>
-              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 bg-background/70 px-2.5 py-1.5 text-sm">
-                <CashFlowMark size={18} /> <CashFlowName />
-              </span>
-            </div>
-            <div className="mt-7 flex h-28 items-end gap-2" aria-hidden="true">
-              {[38, 55, 44, 70, 51, 83, 64, 94, 72, 100, 78, 89].map(
-                (height, index) => (
-                  <span
-                    key={index}
-                    style={{ height: `${height}%` }}
-                    className={`flex-1 rounded-t-md ${
-                      index % 3 === 0 ? "bg-primary/80" : "bg-accent/70"
-                    }`}
-                  />
-                ),
-              )}
-            </div>
-            <div className="mt-5 flex flex-wrap gap-2 text-xs text-muted">
-              {["Track activity", "Review trends", "Stay in control"].map(
-                (item) => (
-                  <span
-                    key={item}
-                    className="rounded-full border border-border/70 px-3 py-1.5"
-                  >
-                    {item}
-                  </span>
-                ),
-              )}
-            </div>
-          </div>
-        </aside>
-
-        <section className="mx-auto w-full max-w-md">
-          <form
-            noValidate
-            onSubmit={submit}
-            className="rounded-[2rem] border border-border/70 bg-surface/95 p-7 shadow-2xl shadow-black/30 backdrop-blur-xl sm:p-9"
-          >
-            <div className="flex items-center gap-3">
-              <CashFlowMark size={36} />
-              <div>
-                <p className="text-xl leading-6"><CashFlowName /></p>
-                <p className="mt-0.5 text-[11px] text-muted">Personal finance</p>
-              </div>
-            </div>
-
-            <h2 className="page-title mt-8 text-3xl font-bold tracking-tight">
-              {isResettingPassword
-                ? "Reset your password"
-                : isRegistering
-                  ? "Create your account"
-                  : "Welcome back"}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              {isResettingPassword
-                ? "Enter your account email to get help recovering access."
-                : isRegistering
-                  ? "Start organizing your finances in one place."
-                  : "Log in to see your financial overview."}
-            </p>
-
-            {isRegistering && (
-              <div className="mt-7 grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-2 block text-sm font-medium" htmlFor="first-name">
-                    First name
-                  </label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    id="first-name"
-                    name="first_name"
-                    type="text"
-                    autoComplete="given-name"
-                    placeholder="First name"
-                    maxLength={50}
-                    required
-                    value={firstName}
-                    aria-invalid={Boolean(fieldErrors.firstName)}
-                    onChange={(event) => {
-                      setFirstName(event.target.value);
-                      setFieldErrors((current) => ({ ...current, firstName: undefined }));
-                    }}
-                  />
-                  {fieldErrors.firstName && <p className="mt-1 text-xs text-danger">{fieldErrors.firstName}</p>}
-                </div>
-                <div>
-                  <label className="mb-2 block text-sm font-medium" htmlFor="last-name">
-                    Last name
-                  </label>
-                  <input
-                    className="w-full rounded-xl border border-border bg-background px-4 py-3.5 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    id="last-name"
-                    name="last_name"
-                    type="text"
-                    autoComplete="family-name"
-                    placeholder="Last name"
-                    maxLength={50}
-                    required
-                    value={lastName}
-                    aria-invalid={Boolean(fieldErrors.lastName)}
-                    onChange={(event) => {
-                      setLastName(event.target.value);
-                      setFieldErrors((current) => ({ ...current, lastName: undefined }));
-                    }}
-                  />
-                  {fieldErrors.lastName && <p className="mt-1 text-xs text-danger">{fieldErrors.lastName}</p>}
-                </div>
-              </div>
-            )}
-
-            <label className="mb-2 mt-7 block text-sm font-medium" htmlFor="email">
-              Email address
-            </label>
-            <div className="relative">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                fill="none"
-                className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted"
-              >
-                <rect
-                  x="3.5"
-                  y="5.5"
-                  width="17"
-                  height="13"
-                  rx="3"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                />
-                <path
-                  d="m5 7 7 5.5L19 7"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+    <AuthLayout leaving={leaving}>
+      <h1 className={`text-3xl leading-tight tracking-tight ${isResettingPassword || isRegistering ? "sm:text-4xl" : "sm:text-[42px]"}`}>
+        {isResettingPassword ? "Reset your password" : isRegistering ? "Create your account" : "Welcome back"}
+      </h1>
+      <p className="mt-2 text-sm leading-6 text-muted">
+        {isResettingPassword
+          ? "Enter your account email to get help recovering access."
+          : isRegistering
+            ? "Start organizing your finances in one place."
+            : "Log in to see where your month stands."}
+      </p>
+      <form noValidate onSubmit={submit}>
+        {isRegistering && (
+          <div className="mt-7 grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-2 block text-sm font-medium" htmlFor="first-name">
+                First name
+              </label>
               <input
-                className="w-full rounded-xl border border-border bg-background py-3.5 pl-11 pr-4 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                spellCheck={false}
-                placeholder="name@example.com"
+                className="auth-input px-4"
+                id="first-name"
+                name="first_name"
+                type="text"
+                autoComplete="given-name"
+                placeholder="First name"
+                maxLength={50}
                 required
-                value={email}
-                aria-invalid={Boolean(fieldErrors.email)}
-                aria-describedby="email-hint email-error"
+                value={firstName}
+                aria-invalid={Boolean(fieldErrors.firstName)}
                 onChange={(event) => {
-                  setEmail(event.target.value);
-                  setResetNotice("");
-                  setFieldErrors((current) => ({ ...current, email: undefined }));
+                  setFirstName(event.target.value);
+                  setFieldErrors((current) => ({ ...current, firstName: undefined }));
                 }}
               />
+              {fieldErrors.firstName && <p className="mt-1 text-xs text-danger">{fieldErrors.firstName}</p>}
             </div>
-            <p id="email-hint" className="mt-1.5 text-xs text-muted">
-              Use the email address associated with your account.
-            </p>
-            {fieldErrors.email && (
-              <p id="email-error" className="mt-1 text-sm text-danger">
-                {fieldErrors.email}
+            <div>
+              <label className="mb-2 block text-sm font-medium" htmlFor="last-name">
+                Last name
+              </label>
+              <input
+                className="auth-input px-4"
+                id="last-name"
+                name="last_name"
+                type="text"
+                autoComplete="family-name"
+                placeholder="Last name"
+                maxLength={50}
+                required
+                value={lastName}
+                aria-invalid={Boolean(fieldErrors.lastName)}
+                onChange={(event) => {
+                  setLastName(event.target.value);
+                  setFieldErrors((current) => ({ ...current, lastName: undefined }));
+                }}
+              />
+              {fieldErrors.lastName && <p className="mt-1 text-xs text-danger">{fieldErrors.lastName}</p>}
+            </div>
+          </div>
+        )}
+
+        <label className="mb-2 mt-7 block text-sm font-medium" htmlFor="email">
+          Email address
+        </label>
+        <div className="relative">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted"
+          >
+            <rect
+              x="3.5"
+              y="5.5"
+              width="17"
+              height="13"
+              rx="3"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            />
+            <path
+              d="m5 7 7 5.5L19 7"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <input
+            className="auth-input pl-11 pr-4"
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="you@example.com"
+            required
+            value={email}
+            aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? "email-error" : undefined}
+            onChange={(event) => {
+              setEmail(event.target.value);
+              setResetNotice("");
+              setFieldErrors((current) => ({ ...current, email: undefined }));
+            }}
+          />
+        </div>
+        {fieldErrors.email && (
+          <p id="email-error" className="mt-1 text-sm text-danger">
+            {fieldErrors.email}
+          </p>
+        )}
+
+        {!isResettingPassword && (
+          <>
+            <div className="mb-2 mt-5 flex items-center justify-between gap-3">
+              <label className="text-sm font-medium" htmlFor="password">
+                Password
+              </label>
+              {!isRegistering && (
+                <button
+                  type="button"
+                  onClick={openPasswordReset}
+                  className="auth-link py-1 text-xs"
+                >
+                  Forgot password?
+                </button>
+              )}
+            </div>
+            <div className="relative">
+              <LockIcon />
+              <input
+                className="auth-input pl-11 pr-12"
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={isRegistering ? "new-password" : "current-password"}
+                placeholder={isRegistering ? "At least 8 characters" : "Your password"}
+                minLength={isRegistering ? 8 : undefined}
+                maxLength={128}
+                required
+                value={password}
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={[isRegistering && "password-hint", fieldErrors.password && "password-error"].filter(Boolean).join(" ") || undefined}
+                onChange={(event) => {
+                  setPassword(event.target.value);
+                  setFieldErrors((current) => ({ ...current, password: undefined }));
+                }}
+              />
+              <button
+                type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((visible) => !visible)}
+                className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-text focus-visible:-outline-offset-4"
+              >
+                {showPassword ? (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
+                    <path d="M3 3 21 21" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                    <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                    <path d="M2.5 12s3.4-6.5 9.5-6.5c1.5 0 2.8.4 4 1M21.5 12s-3.4 6.5-9.5 6.5c-1.5 0-2.8-.4-4-1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                ) : (
+                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
+                    <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
+                  </svg>
+                )}
+              </button>
+            </div>
+            {isRegistering && (
+              <p id="password-hint" className="mt-1.5 text-xs text-muted">
+                Choose a password with at least 8 characters.
               </p>
             )}
-
-            {!isResettingPassword && (
-              <>
-                <div className="mb-2 mt-5 flex items-center justify-between gap-3">
-                  <label className="text-sm font-medium" htmlFor="password">
-                    Password
-                  </label>
-                  {!isRegistering && (
-                    <button
-                      type="button"
-                      onClick={openPasswordReset}
-                      className="cursor-pointer text-xs font-semibold text-accent transition hover:text-primary"
-                    >
-                      Forgot password?
-                    </button>
-                  )}
-                </div>
+            {fieldErrors.password && (
+              <p id="password-error" className="mt-1 text-sm text-danger">
+                {fieldErrors.password}
+              </p>
+            )}
+            {isRegistering && (
+              <div className="mt-5">
+                <label className="mb-2 block text-sm font-medium" htmlFor="confirm-password">
+                  Confirm password
+                </label>
                 <div className="relative">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-muted"
-                  >
-                    <rect
-                      x="4.5"
-                      y="10"
-                      width="15"
-                      height="10"
-                      rx="2.5"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                    />
-                    <path
-                      d="M8 10V7.5a4 4 0 0 1 8 0V10"
-                      stroke="currentColor"
-                      strokeWidth="1.6"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="12" cy="15" r="1" fill="currentColor" />
-                  </svg>
                   <input
-                    className="w-full rounded-xl border border-border bg-background py-3.5 pl-11 pr-12 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    id="password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={isRegistering ? "new-password" : "current-password"}
-                    placeholder={isRegistering ? "At least 8 characters" : "Your password"}
-                    minLength={isRegistering ? 8 : undefined}
+                    className="auth-input pl-4 pr-12"
+                    id="confirm-password"
+                    name="confirm_password"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    placeholder="Enter your password again"
                     maxLength={128}
                     required
-                    value={password}
-                    aria-invalid={Boolean(fieldErrors.password)}
-                    aria-describedby="password-hint password-error"
+                    value={confirmPassword}
+                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                    aria-describedby={fieldErrors.confirmPassword ? "confirm-password-hint confirm-password-error" : "confirm-password-hint"}
                     onChange={(event) => {
-                      setPassword(event.target.value);
-                      setFieldErrors((current) => ({ ...current, password: undefined }));
+                      setConfirmPassword(event.target.value);
+                      setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
                     }}
                   />
                   <button
                     type="button"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
-                    onClick={() => setShowPassword((visible) => !visible)}
-                    className="absolute right-3 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                    aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
+                    aria-pressed={showConfirmPassword}
+                    onClick={() => setShowConfirmPassword((visible) => !visible)}
+                    className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-text focus-visible:-outline-offset-4"
                   >
-                    {showPassword ? (
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                        <path d="M3 3 21 21" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                        <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                        <path d="M2.5 12s3.4-6.5 9.5-6.5c1.5 0 2.8.4 4 1M21.5 12s-3.4 6.5-9.5 6.5c-1.5 0-2.8-.4-4-1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    ) : (
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                        <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-                        <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
-                      </svg>
-                    )}
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
+                      <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
+                    </svg>
                   </button>
                 </div>
-                <p id="password-hint" className="mt-1.5 text-xs text-muted">
-                  {isRegistering
-                    ? "Choose a password with at least 8 characters."
-                    : "Enter the password you used when you registered."}
-                </p>
-                {fieldErrors.password && (
-                  <p id="password-error" className="mt-1 text-sm text-danger">
-                    {fieldErrors.password}
-                  </p>
-                )}
-                {isRegistering && (
-                  <div className="mt-5">
-                    <label className="mb-2 block text-sm font-medium" htmlFor="confirm-password">
-                      Confirm password
-                    </label>
-                    <div className="relative">
-                      <input
-                        className="w-full rounded-xl border border-border bg-background px-4 py-3.5 pr-12 text-text outline-none transition placeholder:text-muted/60 hover:border-accent/50 focus:border-accent focus:ring-2 focus:ring-accent/20"
-                        id="confirm-password"
-                        name="confirm_password"
-                        type={showConfirmPassword ? "text" : "password"}
-                        autoComplete="new-password"
-                        placeholder="Enter your password again"
-                        maxLength={128}
-                        required
-                        value={confirmPassword}
-                        aria-invalid={Boolean(fieldErrors.confirmPassword)}
-                        aria-describedby="confirm-password-hint confirm-password-error"
-                        onChange={(event) => {
-                          setConfirmPassword(event.target.value);
-                          setFieldErrors((current) => ({ ...current, confirmPassword: undefined }));
-                        }}
-                      />
-                      <button
-                        type="button"
-                        aria-label={showConfirmPassword ? "Hide confirmation password" : "Show confirmation password"}
-                        aria-pressed={showConfirmPassword}
-                        onClick={() => setShowConfirmPassword((visible) => !visible)}
-                        className="absolute right-3 top-1/2 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                      >
-                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                          <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-                          <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
-                        </svg>
-                      </button>
-                    </div>
-                    <p id="confirm-password-hint" className="mt-1.5 text-xs text-muted">Enter the same password again.</p>
-                    {fieldErrors.confirmPassword && <p id="confirm-password-error" className="mt-1 text-sm text-danger">{fieldErrors.confirmPassword}</p>}
-                  </div>
-                )}
-              </>
-            )}
-
-            {isResettingPassword && (
-              <div className="mt-5 rounded-xl border border-accent/30 bg-accent/10 p-3 text-sm leading-5 text-muted">
-                If an account exists for this address, you will receive a one-time
-                link that expires after 30 minutes.
+                <p id="confirm-password-hint" className="mt-1.5 text-xs text-muted">Enter the same password again.</p>
+                {fieldErrors.confirmPassword && <p id="confirm-password-error" className="mt-1 text-sm text-danger">{fieldErrors.confirmPassword}</p>}
               </div>
             )}
-            {resetNotice && (
-              <p className="mt-3 text-sm text-primary" role="status">
-                {resetNotice}
-              </p>
-            )}
+          </>
+        )}
 
-            <button
-              className="mt-7 w-full cursor-pointer rounded-xl bg-primary px-4 py-3.5 font-semibold text-background shadow-lg shadow-primary/15 transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-primary/25 active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={loading}
-            >
-              {loading
-                ? "Processing..."
-                : isResettingPassword
-                  ? "Request reset link"
-                  : isRegistering
-                    ? "Create account"
-                    : "Log in"}
-            </button>
-
-            <div className="mt-6 border-t border-border/70 pt-5 text-center text-sm text-muted">
-              {isResettingPassword ? (
-                <>
-                  Remembered your password?{" "}
-                  <button
-                    className="cursor-pointer font-semibold text-primary transition hover:text-primary-hover"
-                    type="button"
-                    onClick={returnToLogin}
-                  >
-                    Back to log in
-                  </button>
-                </>
-              ) : (
-                <>
-                  {isRegistering
-                    ? "Already have an account?"
-                    : "New to CashFlow?"}{" "}
-                  <button
-                    className="cursor-pointer font-semibold text-primary transition hover:text-primary-hover"
-                    type="button"
-                    onClick={switchMode}
-                  >
-                    {isRegistering ? "Log in" : "Create an account"}
-                  </button>
-                </>
-              )}
-            </div>
-          </form>
-          <p className="mt-5 text-center text-xs text-muted">
-            Your financial workspace, designed around clarity.
+        {isResettingPassword && (
+          <p className="mt-3 text-sm leading-5 text-muted">
+            If an account exists for this address, you will receive a one-time
+            link that expires after 30 minutes.
           </p>
-        </section>
-      </div>
-    </main>
+        )}
+        {resetNotice && (
+          <p className="mt-3 text-sm font-medium text-text" role="status">
+            {resetNotice}
+          </p>
+        )}
+
+        <button
+          className="auth-submit mt-6"
+          disabled={loading}
+        >
+          {loading
+            ? "Processing..."
+            : isResettingPassword
+              ? "Request reset link"
+              : isRegistering
+                ? "Create account"
+                : "Log in"}
+        </button>
+
+        <div className="mt-5 text-center text-sm text-muted">
+          {isResettingPassword ? (
+            <>
+              Remembered your password?{" "}
+              <button
+                className="auth-link py-2"
+                type="button"
+                onClick={returnToLogin}
+              >
+                Back to log in
+              </button>
+            </>
+          ) : (
+            <>
+              {isRegistering
+                ? "Already have an account?"
+                : "New to CashFlow?"}{" "}
+              <button
+                className="auth-link py-2"
+                type="button"
+                onClick={switchMode}
+              >
+                {isRegistering ? "Log in" : "Create an account"}
+              </button>
+            </>
+          )}
+        </div>
+      </form>
+    </AuthLayout>
   );
 }

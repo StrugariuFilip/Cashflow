@@ -3,12 +3,14 @@ import { API_URL } from "./api";
 
 export const REWARDS_UPDATED_EVENT = "cashflow:rewards-updated";
 export const GOLD_BLACK_THEME_ID = "gold-black";
+export const GOLD_BLACK_THEME_COST = 500;
 export const GOLD_BLACK_ACCENT = "#E4798F";
 export const ORBIT_FRAME_ID = "orbit-frame";
 export const DAILY_TRANSACTION_QUEST_POINTS = 25;
 export const FIRST_GOAL_POINTS = 50;
 export const FIRST_BUDGET_POINTS = 50;
 export const COMPLETED_GOAL_POINTS = 100;
+export const XP_PER_POINT = 10;
 export const MAX_LEVEL = 10;
 export const XP_PER_LEVEL = 1000;
 export const LEVEL_TEN_TITLE_ID = "cashflow-legend";
@@ -144,7 +146,7 @@ export function claimRewardOnServer(actionId: string) {
   }).catch(() => undefined);
 }
 
-export function awardRewardOnce(actionId: string, points: number, xp = points) {
+export function awardRewardOnce(actionId: string, points: number) {
   const current = readStoredRewards();
   const claimed = Array.isArray(current.claimedActions) ? current.claimedActions : [];
   if (claimed.includes(actionId)) {
@@ -154,12 +156,16 @@ export function awardRewardOnce(actionId: string, points: number, xp = points) {
 
   writeStoredRewards({
     ...current,
-    points: (typeof current.points === "number" ? current.points : 680) + points,
-    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 0) + xp,
+    points: (typeof current.points === "number" ? current.points : 0) + points,
+    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 0) + points * XP_PER_POINT,
     claimedActions: [...claimed, actionId],
   });
   claimRewardOnServer(actionId);
   return true;
+}
+
+export function formatReward(points: number) {
+  return `+${points} coins and +${(points * XP_PER_POINT).toLocaleString("en-US")} XP`;
 }
 
 export function saveRewardProgress(progress: object) {

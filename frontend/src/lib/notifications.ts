@@ -236,6 +236,15 @@ export function clearNotifications() {
   return [];
 }
 
+export function getSeenFlowAlerts() {
+  const saved = readJson<unknown>(storageKey("flow-seen-alerts"), []);
+  return Array.isArray(saved) ? saved.map(String) : [];
+}
+
+export function markFlowAlertsSeen(alerts: string[]) {
+  writeJson(storageKey("flow-seen-alerts"), alerts);
+}
+
 export function hasSentReminderToday(dateKey: string) {
   try {
     return localStorage.getItem(storageKey("reminder-last-sent")) === dateKey;

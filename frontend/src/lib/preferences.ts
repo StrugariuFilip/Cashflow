@@ -4,6 +4,7 @@ export type ColorMode = "dark" | "light";
 const THEME_KEY = "cashflow_color_theme";
 const MODE_KEY = "cashflow_color_mode";
 const SHOW_REWARDS_TAG_KEY = "cashflow_show_rewards_tag";
+export const COLOR_MODE_EVENT = "cashflow:color-mode-changed";
 export const REWARDS_TAG_SETTING_EVENT = "cashflow:rewards-tag-setting-changed";
 
 export function getSavedTheme(): ColorTheme {
@@ -23,6 +24,7 @@ export function getSavedMode(): ColorMode {
 export function applyMode(mode: ColorMode) {
   document.documentElement.dataset.mode = mode;
   localStorage.setItem(MODE_KEY, mode);
+  window.dispatchEvent(new Event(COLOR_MODE_EVENT));
 }
 
 export function getShowRewardsTag() {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 
 type ThemedSelectProps = {
   id: string;
@@ -23,6 +23,8 @@ export default function ThemedSelect({
 }: ThemedSelectProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const selected = options.find((option) => option.value === value);
 
   useEffect(() => {
@@ -40,9 +42,34 @@ export default function ThemedSelect({
     };
   }, []);
 
+  useEffect(() => {
+    if (!open) return;
+    const list = listRef.current;
+    (list?.querySelector<HTMLElement>('[aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]'))?.focus();
+  }, [open]);
+
+  function closeAndRefocus() {
+    triggerRef.current?.focus();
+    setOpen(false);
+  }
+
+  function moveFocus(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" || event.key === "Tab") {
+      closeAndRefocus();
+      return;
+    }
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="option"]')];
+    const index = items.indexOf(document.activeElement as HTMLElement);
+    const next = { ArrowDown: Math.min(index + 1, items.length - 1), ArrowUp: Math.max(index - 1, 0), Home: 0, End: items.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    items[next]?.focus();
+  }
+
   return (
     <div ref={rootRef} className={`relative ${open ? "z-[120]" : "z-0"}`}>
       <button
+        ref={triggerRef}
         id={id}
         type="button"
         disabled={disabled}
@@ -62,7 +89,9 @@ export default function ThemedSelect({
       </button>
       {open && !disabled && (
         <div
+          ref={listRef}
           role="listbox"
+          onKeyDown={moveFocus}
           aria-label={ariaLabel}
           className="themed-scrollbar absolute left-0 top-full z-[130] mt-1.5 max-h-72 w-full min-w-44 overflow-y-auto rounded-2xl border border-border bg-surface p-2 shadow-2xl shadow-black/30"
         >
@@ -71,10 +100,11 @@ export default function ThemedSelect({
               key={option.value}
               type="button"
               role="option"
+              tabIndex={-1}
               aria-selected={value === option.value}
               onClick={() => {
                 onChange(option.value);
-                setOpen(false);
+                closeAndRefocus();
               }}
               className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition ${value === option.value ? "bg-accent font-semibold text-white" : "text-muted hover:bg-background hover:text-text"}`}
             >

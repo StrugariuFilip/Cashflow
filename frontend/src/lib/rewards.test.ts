@@ -59,3 +59,13 @@ it("still syncs an unequipped frame after loading", async () => {
 
   expect(synced.at(-1)).toEqual({ ...equipped, equipped_profile_frame_id: null });
 });
+
+it("gives ten XP for every point and pays each action once", () => {
+  mockServer();
+
+  expect(rewards.awardRewardOnce("goal-completed:1", rewards.COMPLETED_GOAL_POINTS)).toBe(true);
+  expect(rewards.awardRewardOnce("goal-completed:1", rewards.COMPLETED_GOAL_POINTS)).toBe(false);
+
+  expect(JSON.parse(localStorage.getItem(rewards.getRewardStorageKey()) ?? "")).toMatchObject({ points: 100, lifetimeXp: 1000 });
+  expect(rewards.formatReward(100)).toBe("+100 coins and +1,000 XP");
+});

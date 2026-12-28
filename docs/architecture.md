@@ -172,6 +172,7 @@ These endpoints require authentication:
 - `DELETE /me/avatar` removes the profile photo.
 - `GET /leaderboard` lists account display names and verified XP totals only; it does not return email addresses, photos, or financial data.
 - `POST /me/reward-claims` validates and records a fixed XP award once per account and action.
+- `POST /me/reward-claims/test-xp` and `DELETE /me/reward-claims` add test XP and clear the user's claims. They return 404 unless `ALLOW_DEV_TOOLS=true`.
 
 ### Transactions and dashboard (`/api/v1`)
 
