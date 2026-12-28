@@ -1,4 +1,5 @@
 import { getToken } from "./auth";
+import { getRewardStorageKey } from "./rewards";
 
 export type DailyReminderSettings = {
   enabled: boolean;
@@ -54,6 +55,19 @@ function writeJson<T>(key: string, value: T) {
     localStorage.setItem(key, JSON.stringify(value));
   } catch {
     // Ignored: the app must work when storage is blocked.
+  }
+}
+
+/** Removes what this browser saved for the logged-in account. Call it before clearing the token. */
+export function clearAccountStorage() {
+  try {
+    const rewardKey = getRewardStorageKey();
+    const prefix = storageKey("");
+    Object.keys(localStorage)
+      .filter((key) => key === rewardKey || key.startsWith(prefix))
+      .forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Ignored: nothing is saved when storage is blocked.
   }
 }
 

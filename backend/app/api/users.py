@@ -9,13 +9,14 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, get_db, require_dev_tools
+from app.core.security import verify_password
 from app.models.user import User
 from app.models.category_budget import CategoryBudget
 from app.models.reward_claim import RewardClaim
 from app.models.social import Friendship, SocialGroup, SocialGroupActivity
 from app.models.savings_goal import SavingsGoal
 from app.models.transaction import Transaction
-from app.schemas.user import UserProfileUpdate, UserResponse
+from app.schemas.user import AccountDelete, UserProfileUpdate, UserResponse
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -239,6 +240,25 @@ def update_my_profile(
             detail="Could not save your profile details.",
         )
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_account(
+    payload: AccountDelete,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if not verify_password(payload.password, current_user.password_hash):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="The password is incorrect.")
+    try:
+        # transactions.user_id is the only link to users without ON DELETE CASCADE.
+        db.query(Transaction).filter_by(user_id=current_user.id).delete()
+        db.delete(current_user)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not delete your account.") from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/me/avatar", response_model=UserResponse)

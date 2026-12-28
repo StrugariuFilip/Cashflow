@@ -42,3 +42,9 @@ class UserProfileUpdate(BaseModel):
     @classmethod
     def strip_name_whitespace(cls, value):
         return value.strip() if isinstance(value, str) else value
+
+
+class AccountDelete(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    password: str = Field(min_length=1, max_length=128)
