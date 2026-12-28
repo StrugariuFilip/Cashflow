@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import Coins from "../components/Coins";
+import { TabIndicator } from "../components/Motion";
 import PageLayout from "../components/PageLayout";
 import ThemedSelect from "../components/ThemedSelect";
 import { applyMode, applyTheme, COLOR_MODE_EVENT, getSavedMode, getSavedTheme, getShowRewardsTag, REWARDS_TAG_SETTING_EVENT, saveShowRewardsTag, type ColorMode, type ColorTheme } from "../lib/preferences";
@@ -203,7 +204,8 @@ function Switch({ label, checked, onChange }: { label: string; checked: boolean;
 
 function SegmentedControl<T extends string>({ label, options, value, onChange }: { label: string; options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
   return (
-    <div role="group" aria-label={label} className="flex shrink-0 gap-1 rounded-xl border border-border bg-background p-1">
+    <div role="group" aria-label={label} className="tab-group flex shrink-0 gap-1 rounded-xl border border-border bg-background p-1">
+      <TabIndicator className="accent-mark rounded-lg bg-accent" />
       {options.map((option) => (
         <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)} className={`min-h-8 cursor-pointer rounded-lg px-3 text-xs font-semibold shadow-none! transition ${value === option.value ? "bg-accent text-white" : "text-muted hover:text-text"}`}>{option.label}</button>
       ))}

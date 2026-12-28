@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
 
 import CategoryIcon from "../components/CategoryIcon";
+import { CountUp, SlideIn, TabIndicator } from "../components/Motion";
 import PageLayout from "../components/PageLayout";
 import DatePicker from "../components/DatePicker";
 import PageState from "../components/PageState";
 import ThemedSelect from "../components/ThemedSelect";
 import { CSV_IMPORT_LIMIT, findDuplicateLines, previewTransactionsCsv, type CsvPreview, type CsvPreviewRow, type CsvTransaction } from "../lib/csvImport";
+import { useExit, useRowSlide } from "../lib/motion";
 import type { CategoryBudget } from "../types/financial";
 import { addBudgetOverrunNotification, getDaysUntilDate } from "../lib/notifications";
 import { awardRewardOnce, DAILY_TRANSACTION_QUEST_POINTS, formatReward, getDailyTransactionQuestActionId } from "../lib/rewards";
@@ -34,6 +36,7 @@ type UpdateMethod = "PUT" | "PATCH";
 type TransactionFilter = "all" | "income" | "expense";
 type TransactionSort = "date-desc" | "date-asc" | "amount-desc" | "amount-asc";
 const PAGE_SIZE = 10;
+const filterOrder: TransactionFilter[] = ["all", "income", "expense"];
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -74,6 +77,11 @@ export default function TransactionsPage() {
   const [dateTo, setDateTo] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [sort, setSort] = useState<TransactionSort>("date-desc");
+  // The filter and sort of the rows on screen; the old rows stay until the new ones arrive.
+  const [shown, setShown] = useState({ filter, sort });
+  const latestRequest = useRef(0);
+  const { listRef, capture } = useRowSlide<HTMLDivElement>(shown.sort);
+  const filtersMounted = useExit(showFilters);
   const [searchParams, setSearchParams] = useSearchParams();
   const searchQuery = searchParams.get("search")?.trim() ?? "";
 
@@ -93,6 +101,7 @@ export default function TransactionsPage() {
     pageToLoad = page,
     filterToLoad = filter,
   ): Promise<TransactionPage> => {
+    const request = ++latestRequest.current;
     const params = new URLSearchParams({
       page: String(pageToLoad),
       page_size: String(PAGE_SIZE),
@@ -118,12 +127,15 @@ export default function TransactionsPage() {
     }
 
     const data: TransactionPage = await response.json();
+    if (request !== latestRequest.current) return data;
+    capture();
+    setShown({ filter: filterToLoad, sort });
     setTransactions(data.items);
     setAvailableCategories(data.categories ?? []);
     setTotalTransactions(data.total);
     setTotalPages(data.total_pages);
     return data;
-  }, [page, filter, categoryFilter, dateFrom, dateTo, sort, searchQuery]);
+  }, [page, filter, categoryFilter, dateFrom, dateTo, sort, searchQuery, capture]);
 
   const loadBudgets = useCallback(async () => {
     const response = await fetch(`${API_URL}/api/v1/budgets`, {
@@ -147,11 +159,17 @@ export default function TransactionsPage() {
   }, []);
 
   useEffect(() => {
+    let active = true;
     setLoadingList(true);
     setListError("");
     loadTransactions()
-      .catch((err: unknown) => setListError(err instanceof Error ? err.message : "Could not load transactions."))
-      .finally(() => setLoadingList(false));
+      .catch((err: unknown) => {
+        if (!active) return;
+        setTransactions([]);
+        setListError(err instanceof Error ? err.message : "Could not load transactions.");
+      })
+      .finally(() => { if (active) setLoadingList(false); });
+    return () => { active = false; };
   }, [loadTransactions]);
 
   useEffect(() => {
@@ -238,7 +256,7 @@ export default function TransactionsPage() {
   ].filter((item) => item.active);
 
   // Only the date order keeps the transactions of one day together.
-  const groupedByDay = sort.startsWith("date");
+  const groupedByDay = shown.sort.startsWith("date");
   const transactionGroups = groupedByDay
     ? [...new Set(transactions.map((transaction) => transaction.transaction_date))].map((date) => ({
         label: getDayLabel(date),
@@ -667,18 +685,18 @@ export default function TransactionsPage() {
         <section aria-label="Totals" className="grid divide-y divide-border rounded-2xl border border-border bg-surface shadow-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <OverviewCard
           label="Transactions"
-          value={unfilteredTotal !== null && (filter !== "all" || activeFilters.length > 0) ? `${totalTransactions} of ${unfilteredTotal}` : String(totalTransactions)}
+          value={unfilteredTotal !== null && (filter !== "all" || activeFilters.length > 0) ? <><CountUp value={totalTransactions} /> of {unfilteredTotal}</> : <CountUp value={totalTransactions} />}
           accent="text-text"
         />
         <OverviewCard
           label="Income"
-          value={summary ? formatAmount(Number(summary.total_income)) : "—"}
+          value={summary ? <CountUp value={Number(summary.total_income)} format={formatAmount} /> : "—"}
           accent="text-cashflow-income"
           dimmed={filter === "expense"}
         />
         <OverviewCard
           label="Expenses"
-          value={summary ? formatAmount(Number(summary.total_expenses)) : "—"}
+          value={summary ? <CountUp value={Number(summary.total_expenses)} format={formatAmount} /> : "—"}
           accent="text-cashflow-expense"
           dimmed={filter === "income"}
         />
@@ -714,7 +732,8 @@ export default function TransactionsPage() {
               <span className="mb-2 block text-sm text-text">
                 Update method
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="tab-group flex flex-wrap gap-2">
+                <TabIndicator className={`accent-mark rounded-lg ${updateMethod === "PATCH" ? "bg-accent/15" : "bg-primary/15"}`} />
                 <button
                   type="button"
                   aria-pressed={updateMethod === "PATCH"}
@@ -760,7 +779,8 @@ export default function TransactionsPage() {
                 *
               </span>
             </span>
-            <div className="grid grid-cols-2 rounded-2xl border border-border/70 bg-background p-1.5">
+            <div className="tab-group grid grid-cols-2 rounded-2xl border border-border/70 bg-background p-1.5">
+              <TabIndicator className={`rounded-xl ${type === "expense" ? "bg-cashflow-expense" : "bg-cashflow-income"}`} />
               <button
                 type="button"
                 aria-pressed={type === "expense"}
@@ -1017,7 +1037,7 @@ export default function TransactionsPage() {
               <button
                 type="submit"
                 disabled={saving || putNeedsChanges || (type === "expense" && !editingTransaction && transactionDate.startsWith(currentMonth) && budgetCheckLoading)}
-                className="cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-background transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
+                className="cursor-pointer rounded-xl bg-primary px-5 py-3 font-semibold text-background transition duration-200 hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-lg hover:shadow-primary/20 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none"
               >
                 {saving
                   ? "Saving..."
@@ -1032,8 +1052,9 @@ export default function TransactionsPage() {
       )}
 
       <section aria-label="Transaction history" className="mt-6 rounded-2xl border border-border bg-surface p-4 shadow-sm sm:p-7">
-        <div className={`relative flex flex-wrap items-center justify-between gap-3 ${showFilters ? "z-50" : ""}`}>
-          <div className="flex rounded-xl border border-border bg-surface p-1">
+        <div className={`relative flex flex-wrap items-center justify-between gap-3 ${filtersMounted ? "z-50" : ""}`}>
+          <div className="tab-group flex rounded-xl border border-border bg-surface p-1">
+            <TabIndicator className={`accent-mark rounded-lg ${filter === "all" ? "bg-accent" : filter === "income" ? "bg-cashflow-income" : "bg-cashflow-expense"}`} />
             {(
               [
                 ["all", "All"],
@@ -1067,16 +1088,16 @@ export default function TransactionsPage() {
                 Filters
                 {activeFilters.length > 0 && <span className="accent-mark"><span className="flex size-5 items-center justify-center rounded-full bg-accent text-xs font-bold tabular-nums text-white">{activeFilters.length}</span></span>}
               </button>
-              {showFilters && <>
-                <button type="button" tabIndex={-1} aria-label="Close filters" onClick={() => setShowFilters(false)} className="fixed inset-0 cursor-default" />
-                <div id="transaction-filters" role="group" aria-label="Filters" className="absolute right-0 top-full mt-2 w-full space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-2xl sm:w-80">
+              {showFilters && <button type="button" tabIndex={-1} aria-label="Close filters" onClick={() => setShowFilters(false)} className="fixed inset-0 cursor-default" />}
+              {filtersMounted && (
+                <div id="transaction-filters" role="group" aria-label="Filters" inert={!showFilters} className="growing-panel absolute right-0 top-full mt-2 w-full space-y-4 rounded-2xl border border-border bg-surface p-4 shadow-2xl sm:w-80">
                   <div className="text-sm font-semibold text-muted"><span className="mb-1.5 block">Category</span><ThemedSelect id="transaction-category-filter" ariaLabel="Filter by category" value={categoryFilter} placeholder="All categories" options={[{ value: "", label: "All categories" }, ...availableCategories.map((item) => ({ value: item, label: formatCategory(item) }))]} onChange={(value) => { setCategoryFilter(value); setPage(1); }} /></div>
                   <div className="text-sm font-semibold text-muted"><label htmlFor="history-date-from" className="mb-1.5 block">From date</label><DatePicker id="history-date-from" value={dateFrom} onChange={(value) => { setDateFrom(value); setPage(1); }} /></div>
                   <div className="text-sm font-semibold text-muted"><label htmlFor="history-date-to" className="mb-1.5 block">To date</label><DatePicker id="history-date-to" value={dateTo} onChange={(value) => { setDateTo(value); setPage(1); }} /></div>
                   {dateFrom && dateTo && dateFrom > dateTo && <p className="text-xs font-medium text-danger">The start date must be on or before the end date.</p>}
                   <button type="button" disabled={activeFilters.length === 0} onClick={() => { setCategoryFilter(""); setDateFrom(""); setDateTo(""); if (searchQuery) clearSearch(); setPage(1); }} className="w-full cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-semibold text-text transition hover:border-accent/60 disabled:cursor-default disabled:opacity-40 disabled:hover:border-border">Reset</button>
                 </div>
-              </>}
+              )}
             </div>
             <div className="min-w-0 flex-1 sm:w-44 sm:flex-none"><ThemedSelect id="transaction-sort" ariaLabel="Sort transactions" value={sort} placeholder="Newest first" options={[{ value: "date-desc", label: "Newest first" }, { value: "date-asc", label: "Oldest first" }, { value: "amount-desc", label: "Highest amount" }, { value: "amount-asc", label: "Lowest amount" }]} onChange={(value) => { setSort(value as TransactionSort); setPage(1); }} /></div>
           </div>
@@ -1089,8 +1110,10 @@ export default function TransactionsPage() {
           </li>)}
         </ul>}
 
-        <div className="mt-4 space-y-3">
-          {loadingList && <PageState kind="loading" title="Loading transactions" message="Fetching this page of your activity…" />}
+        <SlideIn order={[filterOrder.indexOf(shown.filter)]}>
+        <div ref={listRef} aria-busy={loadingList} className={`mt-4 space-y-3 transition-opacity duration-200 ${loadingList && transactions.length > 0 ? "opacity-60 delay-200" : ""}`}>
+          {loadingList && transactions.length > 0 && <p role="status" className="sr-only">Loading transactions</p>}
+          {loadingList && transactions.length === 0 && <PageState kind="loading" title="Loading transactions" message="Fetching this page of your activity…" />}
 
           {!loadingList && listError && (
             <PageState
@@ -1114,11 +1137,11 @@ export default function TransactionsPage() {
             />
           )}
 
-          {!loadingList && !listError && transactionGroups.map((group) => <div key={group.label}>
-            {group.label && <h2 className="mt-4 text-sm font-semibold text-muted">{group.label}</h2>}
+          {!listError && transactionGroups.map((group) => <div key={group.label}>
+            {group.label && <h2 data-row={`day-${group.label}`} className="mt-4 text-sm font-semibold text-muted">{group.label}</h2>}
             <ul className="divide-y divide-border/50">
             {group.items.map((transaction) => (
-              <li key={transaction.id} className="group flex items-center gap-3 py-3.5 sm:gap-4">
+              <li key={transaction.id} data-row={transaction.id} className="group flex items-center gap-3 py-3.5 sm:gap-4">
                 <CategoryIcon transaction={transaction} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-base font-medium text-text">{transaction.description || formatCategory(transaction.category)}</p>
@@ -1140,6 +1163,7 @@ export default function TransactionsPage() {
             </ul>
           </div>)}
         </div>
+        </SlideIn>
 
         <div className={`${listError ? "hidden" : ""} mt-6 flex flex-wrap items-center justify-between gap-3`}>
           <p className="text-sm text-muted">
@@ -1315,7 +1339,7 @@ function OverviewCard({
   dimmed = false,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   accent: string;
   dimmed?: boolean;
 }) {

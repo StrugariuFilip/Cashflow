@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router";
 
 import CategoryIcon from "../components/CategoryIcon";
+import { CountUp, SlideIn, TabIndicator } from "../components/Motion";
 import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import TrendChart from "../components/TrendChart";
@@ -359,6 +360,10 @@ export default function DashboardPage() {
     : overviewMode === "monthly"
       ? `${fullMonthNames[selectedMonth]} ${reportYear}`
       : weekRangeLabel;
+  const periodOrder = [
+    ["yearly", "monthly", "weekly"].indexOf(overviewMode),
+    overviewMode === "yearly" ? reportYear : overviewMode === "monthly" ? reportYear * 12 + selectedMonth : Date.parse(weekStart),
+  ];
   const spendingLabel = selectedReport
     ? new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${selectedReport.key}T12:00:00`))
     : periodLabel;
@@ -413,7 +418,8 @@ export default function DashboardPage() {
         <>
           <section className={`relative mb-5 ${periodMenuOpen ? "z-[90]" : "z-10"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex flex-wrap rounded-xl bg-surface p-1">
+              <div className="tab-group inline-flex flex-wrap rounded-xl bg-surface p-1">
+                <TabIndicator className="rounded-lg bg-background" />
                 {(["yearly", "monthly", "weekly"] as const).map((mode) => (
                   <button
                     key={mode}
@@ -461,7 +467,8 @@ export default function DashboardPage() {
 
           <section className="grid gap-5 lg:grid-cols-[minmax(0,7fr)_minmax(18rem,4fr)]">
             <article className={`min-w-0 rounded-3xl p-5 sm:p-7 ${chartMode === "balance" ? "dashboard-balance-card" : "dashboard-flow-card"}`}>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Chart type">
+              <div className="tab-group flex flex-wrap gap-2" role="group" aria-label="Chart type">
+                <TabIndicator className="dashboard-chart-indicator rounded-xl" />
                 {([["balance", "Balance"], ["flow", "Income and expenses"]] as const).map(([mode, label]) => (
                   <button key={mode} type="button" aria-pressed={chartMode === mode} onClick={() => setChartMode(mode)} className="dashboard-chart-tab cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold">{label}</button>
                 ))}
@@ -469,64 +476,68 @@ export default function DashboardPage() {
               <div className="mt-5 flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
                 <div>
                   <p className="dashboard-card-label text-base">{isPastPeriod ? `Balance at the end of ${periodLabel}` : "Total balance"}</p>
-                  <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl">{formatAmount(shownBalance)}</p>
+                  <p className="text-4xl font-semibold tracking-tight tabular-nums sm:text-5xl"><CountUp value={shownBalance} format={formatAmount} /></p>
                   {!isPastPeriod && transactions.some((transaction) => transaction.transaction_date > today) && <p className="dashboard-card-label mt-1.5 text-sm">Includes transactions dated after today</p>}
                 </div>
                 <dl className="flex gap-6 sm:text-right">
-                  <div><dt className="dashboard-card-label text-base">Income</dt><dd className={`text-base font-semibold tabular-nums ${chartMode === "flow" ? "text-cashflow-income" : ""}`}>{formatAmount(overviewIncome)}</dd></div>
-                  <div><dt className="dashboard-card-label text-base">Expenses</dt><dd className={`text-base font-semibold tabular-nums ${chartMode === "flow" ? "text-cashflow-expense" : ""}`}>{formatAmount(overviewExpenses)}</dd></div>
+                  <div><dt className="dashboard-card-label text-base">Income</dt><dd className={`text-base font-semibold tabular-nums ${chartMode === "flow" ? "text-cashflow-income" : ""}`}><CountUp value={overviewIncome} format={formatAmount} /></dd></div>
+                  <div><dt className="dashboard-card-label text-base">Expenses</dt><dd className={`text-base font-semibold tabular-nums ${chartMode === "flow" ? "text-cashflow-expense" : ""}`}><CountUp value={overviewExpenses} format={formatAmount} /></dd></div>
                 </dl>
               </div>
-              {chartMode === "balance" ? (
-                <TrendChart
-                  key={`balance-${periodLabel}`}
-                  xs={balanceDays.slice(0, balanceSeries.length).map((day) => day.x)}
-                  lines={[{ color: "currentColor", values: balanceSeries.map((point) => point.balance) }]}
-                  labels={chartLabels}
-                  ariaLabel={`Balance for ${periodLabel}`}
-                  emptyMessage={`No balance history for ${periodLabel} yet`}
-                  slots={chartReport.length}
-                  axisFormat={overviewMode === "weekly" ? formatAmount : undefined}
-                  highlight={selectedReport ? weeklyReport.indexOf(selectedReport) : undefined}
-                  onSelect={overviewMode === "weekly" ? toggleDay : undefined}
-                  describe={(index) => ({ title: formatDay(balanceSeries[index].key), value: formatAmount(balanceSeries[index].balance), note: overviewMode === "weekly" ? `spent ${formatAmount(chartReport[index].expenses)}` : undefined })}
-                />
-              ) : (
-                <TrendChart
-                  key={`flow-${periodLabel}`}
-                  xs={flowPoints.map((point) => point.x)}
-                  slots={chartReport.length}
-                  lines={[
-                    { color: "var(--color-income)", values: flowPoints.map((point) => point.income) },
-                    { color: "var(--color-expense)", dashed: true, values: flowPoints.map((point) => point.expenses) },
-                  ]}
-                  labels={chartLabels}
-                  ariaLabel={`Income and expenses for ${periodLabel}`}
-                  emptyMessage={`No transaction data for ${periodLabel}`}
-                  highlight={selectedReport ? weeklyReport.indexOf(selectedReport) : undefined}
-                  onSelect={overviewMode === "weekly" ? toggleDay : undefined}
-                  describe={(index) => ({ title: overviewMode === "yearly" ? flowPoints[index].label : formatDay(flowPoints[index].key), value: `+${formatAmount(flowPoints[index].income)} / −${formatAmount(flowPoints[index].expenses)}` })}
-                />
-              )}
-              {overviewMode === "weekly" && (
-                <div className="mt-5 border-t border-current/20 pt-4">
-                  <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-base"><span>{selectedReport ? "Spent on" : "Spent"} {spendingLabel}</span><strong className="text-xl font-semibold tabular-nums">{formatAmount(overviewExpenses)}</strong></p>
-                  <p className="dashboard-card-label mt-1 text-sm">{!selectedReport ? "Select a day to see what you spent" : selectedDayExpenses.length === 0 ? "No expenses on this day" : selectedDayExpenses.slice(0, 3).map((transaction) => `${transaction.description || formatCategory(transaction.category)} ${formatAmount(Number(transaction.amount))}`).join(" · ")}{selectedDayExpenses.length > 3 && ` · +${selectedDayExpenses.length - 3} more`}</p>
-                </div>
-              )}
+              <SlideIn order={[chartMode === "balance" ? 0 : 1, ...periodOrder]}>
+                {chartMode === "balance" ? (
+                  <TrendChart
+                    key={`balance-${periodLabel}`}
+                    xs={balanceDays.slice(0, balanceSeries.length).map((day) => day.x)}
+                    lines={[{ color: "currentColor", values: balanceSeries.map((point) => point.balance) }]}
+                    labels={chartLabels}
+                    ariaLabel={`Balance for ${periodLabel}`}
+                    emptyMessage={`No balance history for ${periodLabel} yet`}
+                    slots={chartReport.length}
+                    axisFormat={overviewMode === "weekly" ? formatAmount : undefined}
+                    highlight={selectedReport ? weeklyReport.indexOf(selectedReport) : undefined}
+                    onSelect={overviewMode === "weekly" ? toggleDay : undefined}
+                    describe={(index) => ({ title: formatDay(balanceSeries[index].key), value: formatAmount(balanceSeries[index].balance), note: overviewMode === "weekly" ? `spent ${formatAmount(chartReport[index].expenses)}` : undefined })}
+                  />
+                ) : (
+                  <TrendChart
+                    key={`flow-${periodLabel}`}
+                    xs={flowPoints.map((point) => point.x)}
+                    slots={chartReport.length}
+                    lines={[
+                      { color: "var(--color-income)", values: flowPoints.map((point) => point.income) },
+                      { color: "var(--color-expense)", dashed: true, values: flowPoints.map((point) => point.expenses) },
+                    ]}
+                    labels={chartLabels}
+                    ariaLabel={`Income and expenses for ${periodLabel}`}
+                    emptyMessage={`No transaction data for ${periodLabel}`}
+                    highlight={selectedReport ? weeklyReport.indexOf(selectedReport) : undefined}
+                    onSelect={overviewMode === "weekly" ? toggleDay : undefined}
+                    describe={(index) => ({ title: overviewMode === "yearly" ? flowPoints[index].label : formatDay(flowPoints[index].key), value: `+${formatAmount(flowPoints[index].income)} / −${formatAmount(flowPoints[index].expenses)}` })}
+                  />
+                )}
+                {overviewMode === "weekly" && (
+                  <div className="mt-5 border-t border-current/20 pt-4">
+                    <p className="flex flex-wrap items-baseline justify-between gap-x-4 text-base"><span>{selectedReport ? "Spent on" : "Spent"} {spendingLabel}</span><strong className="text-xl font-semibold tabular-nums"><CountUp value={overviewExpenses} format={formatAmount} /></strong></p>
+                    <p className="dashboard-card-label mt-1 text-sm">{!selectedReport ? "Select a day to see what you spent" : selectedDayExpenses.length === 0 ? "No expenses on this day" : selectedDayExpenses.slice(0, 3).map((transaction) => `${transaction.description || formatCategory(transaction.category)} ${formatAmount(Number(transaction.amount))}`).join(" · ")}{selectedDayExpenses.length > 3 && ` · +${selectedDayExpenses.length - 3} more`}</p>
+                  </div>
+                )}
+              </SlideIn>
             </article>
 
             <article className="min-w-0 rounded-3xl bg-surface p-5 sm:p-7">
               <h2 className="text-xl font-semibold text-text">Spending by category</h2>
-              {expenseCategories.length === 0 ? <PageState kind="empty" title="No category spending yet" message={`No expenses were recorded for ${spendingLabel}.`} compact className="mt-4" /> : <>
-                <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums text-text">{formatAmount(totalCategoryExpenses)}</p>
-                <div aria-hidden="true" className="mt-5 flex h-4 gap-0.5 overflow-hidden rounded-full">
-                  {categoryShares.map((category) => <span key={category.name} className="min-w-1" style={{ flex: `${category.share} 1 0%`, backgroundColor: category.color }} />)}
-                </div>
-                <ul className="mt-6 space-y-3.5">
-                  {categoryShares.map((category) => <li key={category.name} className="flex items-center gap-3 text-base text-text"><i aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: category.color }} /><span className="min-w-0 flex-1 truncate">{category.name}</span><span className="shrink-0 tabular-nums text-muted">{category.share < 0.01 ? "<1" : Math.round(category.share * 100)}%</span><span className="min-w-20 shrink-0 text-right font-semibold tabular-nums">{formatAmount(category.amount)}</span></li>)}
-                </ul>
-              </>}
+              <SlideIn order={periodOrder}>
+                {expenseCategories.length === 0 ? <PageState kind="empty" title="No category spending yet" message={`No expenses were recorded for ${spendingLabel}.`} compact className="mt-4" /> : <>
+                  <p className="mt-3 text-4xl font-semibold tracking-tight tabular-nums text-text"><CountUp value={totalCategoryExpenses} format={formatAmount} /></p>
+                  <div aria-hidden="true" className="mt-5 flex h-4 gap-0.5 overflow-hidden rounded-full">
+                    {categoryShares.map((category) => <span key={category.name} className="min-w-1" style={{ flex: `${category.share} 1 0%`, backgroundColor: category.color }} />)}
+                  </div>
+                  <ul className="mt-6 space-y-3.5">
+                    {categoryShares.map((category) => <li key={category.name} className="flex items-center gap-3 text-base text-text"><i aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ backgroundColor: category.color }} /><span className="min-w-0 flex-1 truncate">{category.name}</span><span className="shrink-0 tabular-nums text-muted">{category.share < 0.01 ? "<1" : Math.round(category.share * 100)}%</span><span className="min-w-20 shrink-0 text-right font-semibold tabular-nums">{formatAmount(category.amount)}</span></li>)}
+                  </ul>
+                </>}
+              </SlideIn>
             </article>
 
             <article className="min-w-0 self-start rounded-3xl bg-surface p-5 sm:p-7">

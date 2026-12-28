@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import Coins from "../components/Coins";
+import { CountUp } from "../components/Motion";
 import LevelSteps from "../components/LevelSteps";
 import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
@@ -404,11 +405,11 @@ export default function ProfilePage() {
             </div>
             <div className="border-l border-border/70 px-4 py-4 sm:px-6 md:border-l-0">
               <p className="text-xs text-muted">Lifetime XP</p>
-              <p className="mt-1 text-xl font-bold tabular-nums text-text">{levelInfo.lifetimeXp.toLocaleString("en-US")}</p>
+              <p className="mt-1 text-xl font-bold tabular-nums text-text"><CountUp value={levelInfo.lifetimeXp} /></p>
             </div>
             <div className="border-t border-border/70 px-4 py-4 sm:px-6 md:border-t-0">
               <p className="text-xs text-muted">Coins</p>
-              <Coins value={rewardTotals.coins} size={20} className="mt-1 text-xl font-bold text-text" />
+              <Coins counting value={rewardTotals.coins} size={20} className="mt-1 text-xl font-bold text-text" />
             </div>
             <div className="flex items-center border-t border-l border-border/70 px-4 py-4 sm:px-6 md:justify-center md:border-t-0 md:border-l-0">
               <Link to="/rewards" className="profile-rewards-button rounded py-1 text-sm font-semibold whitespace-nowrap text-accent underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">View rewards <span aria-hidden="true">›</span></Link>

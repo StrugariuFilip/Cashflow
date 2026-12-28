@@ -1,3 +1,5 @@
+import { CountUp } from "./Motion";
+
 export function Coin({ size = 15 }: { size?: number }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16" width={size} height={size} fill="none" stroke="var(--color-coin-ink)" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
@@ -8,11 +10,11 @@ export function Coin({ size = 15 }: { size?: number }) {
   );
 }
 
-export default function Coins({ value, size, className = "" }: { value: number; size?: number; className?: string }) {
+export default function Coins({ value, size, className = "", counting = false }: { value: number; size?: number; className?: string; counting?: boolean }) {
   const amount = value.toLocaleString("en-US");
   return (
     <span role="img" aria-label={`${amount} coins`} className={`inline-flex items-center gap-1 tabular-nums ${className}`}>
-      <Coin size={size} />{amount}
+      <Coin size={size} />{counting ? <CountUp value={value} /> : amount}
     </span>
   );
 }

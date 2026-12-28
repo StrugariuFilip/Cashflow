@@ -512,14 +512,36 @@ html:has(.auth-page) { scrollbar-gutter: auto; }
   border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
 }
 
-.dashboard-chart-tab[aria-pressed="true"] {
-  background: var(--color-text);
-  color: var(--color-background);
+.dashboard-chart-indicator { background: var(--color-text); }
+.dashboard-chart-tab[aria-pressed="true"] { color: var(--color-background); }
+
+.dashboard-balance-card .dashboard-chart-indicator { background: white; }
+.dashboard-balance-card .dashboard-chart-tab[aria-pressed="true"] { color: var(--hero-start); }
+
+.tab-group { position: relative; }
+.tab-group > button { position: relative; }
+/* The indicator draws the background; the buttons keep their classes for the text colors. */
+.tab-group > [aria-pressed="true"] { background: transparent; }
+
+.tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transition: transform 220ms ease-out, width 220ms ease-out, height 220ms ease-out, background-color 220ms ease-out;
 }
 
-.dashboard-balance-card .dashboard-chart-tab[aria-pressed="true"] {
-  background: white;
-  color: var(--hero-start);
+.icon-swap { display: grid; }
+.icon-swap > span { display: grid; grid-area: 1 / 1; transition: opacity 200ms ease-out, transform 200ms ease-out; }
+.icon-swap > [data-shown="false"] { opacity: 0; transform: rotate(45deg) scale(.6); }
+
+.growing-panel {
+  transform-origin: top right;
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+.growing-panel[inert] { opacity: 0; transform: scale(.94); }
+@starting-style {
+  .growing-panel { opacity: 0; transform: scale(.94); }
 }
 
 .profile-avatar {
@@ -1432,7 +1454,7 @@ summary {
 }
 
 button:not(:disabled) {
-  transition: filter 170ms ease, box-shadow 190ms ease, background-color 170ms ease, border-color 170ms ease, color 170ms ease, transform 170ms ease;
+  transition: filter 170ms ease, box-shadow 190ms ease, background-color 170ms ease, border-color 170ms ease, color 170ms ease, transform 170ms ease, scale 170ms ease-out;
 }
 
 button:not(:disabled):hover {
@@ -1442,6 +1464,11 @@ button:not(:disabled):hover {
 
 button:not(:disabled):active {
   filter: brightness(0.95);
+}
+
+/* Links and labels styled as buttons too, but not the backdrops that close a panel. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button:not(:disabled, .inset-0, .contribution-segment), :is(a, label).transition):active { scale: .97; }
 }
 
 .points-value {

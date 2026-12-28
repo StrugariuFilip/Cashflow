@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from "react-router";
 import { toast } from "sonner";
 
 import AuthLayout, { LockIcon } from "../components/AuthLayout";
+import { IconSwap } from "../components/Motion";
 import { API_URL } from "../lib/api";
 import { getToken, saveToken } from "../lib/auth";
 
@@ -385,18 +386,7 @@ export default function LoginPage() {
                 onClick={() => setShowPassword((visible) => !visible)}
                 className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-text focus-visible:-outline-offset-4"
               >
-                {showPassword ? (
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                    <path d="M3 3 21 21" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                    <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-                    <path d="M2.5 12s3.4-6.5 9.5-6.5c1.5 0 2.8.4 4 1M21.5 12s-3.4 6.5-9.5 6.5c-1.5 0-2.8-.4-4-1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                ) : (
-                  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                    <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-                    <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
-                  </svg>
-                )}
+                <PasswordIcon visible={showPassword} />
               </button>
             </div>
             {isRegistering && (
@@ -439,10 +429,7 @@ export default function LoginPage() {
                     onClick={() => setShowConfirmPassword((visible) => !visible)}
                     className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:text-text focus-visible:-outline-offset-4"
                   >
-                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
-                      <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
-                      <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
-                    </svg>
+                    <PasswordIcon visible={showConfirmPassword} />
                   </button>
                 </div>
                 <p id="confirm-password-hint" className="mt-1.5 text-xs text-muted">Enter the same password again.</p>
@@ -506,5 +493,26 @@ export default function LoginPage() {
         </div>
       </form>
     </AuthLayout>
+  );
+}
+
+function PasswordIcon({ visible }: { visible: boolean }) {
+  return (
+    <IconSwap
+      swapped={visible}
+      from={
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
+          <path d="M2 12c1.2-2.9 4.9-7 10-7s8.8 4.1 10 7c-1.2 2.9-4.9 7-10 7S3.2 14.9 2 12Z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />
+          <circle cx="12" cy="12" r="3" stroke="currentColor" strokeWidth="1.7" />
+        </svg>
+      }
+      to={
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-[18px]">
+          <path d="M3 3 21 21" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M10.6 10.7a2 2 0 0 0 2.7 2.7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+          <path d="M2.5 12s3.4-6.5 9.5-6.5c1.5 0 2.8.4 4 1M21.5 12s-3.4 6.5-9.5 6.5c-1.5 0-2.8-.4-4-1" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      }
+    />
   );
 }

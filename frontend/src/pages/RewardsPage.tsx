@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 
 import Coins from "../components/Coins";
+import { CountUp } from "../components/Motion";
 import CommunityAvatar from "../components/CommunityAvatar";
 import LevelSteps from "../components/LevelSteps";
 import PageLayout from "../components/PageLayout";
@@ -247,7 +248,7 @@ export default function RewardsPage() {
   const levelInfo = getLevelInfo(progress.lifetimeXp);
   const level = levelInfo.level;
   const levelTenReached = level >= MAX_LEVEL;
-  const levelSummary = `Level ${level} of ${MAX_LEVEL} · ${levelInfo.lifetimeXp.toLocaleString("en-US")} lifetime XP · ${levelInfo.isMaxLevel ? "max level reached" : `${levelInfo.xpToNextLevel.toLocaleString("en-US")} XP to level ${level + 1}`}`;
+  const nextLevelSummary = levelInfo.isMaxLevel ? "max level reached" : `${levelInfo.xpToNextLevel.toLocaleString("en-US")} XP to level ${level + 1}`;
   const previousLevelRef = useRef(level);
   const milestoneStates = [
     { title: "First entry", detail: "A transaction", earned: hasFirstTransaction === true },
@@ -500,7 +501,7 @@ export default function RewardsPage() {
     <PageLayout
       title="Progress & rewards"
       actions={<>
-        <Coins value={progress.points} size={22} className="gap-2 self-center rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-lg font-bold text-text" />
+        <Coins counting value={progress.points} size={22} className="gap-2 self-center rounded-full border border-border bg-surface py-1.5 pr-4 pl-2 text-lg font-bold text-text" />
         {import.meta.env.DEV && <>
           <button type="button" disabled={devToolBusy} onClick={addTestXp} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:text-text disabled:cursor-default disabled:opacity-60">+100 XP test</button>
           <button type="button" disabled={devToolBusy} onClick={() => setConfirmReset(true)} className="cursor-pointer rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-muted transition hover:border-accent/40 hover:text-text disabled:cursor-default disabled:opacity-60">Reset</button>
@@ -515,10 +516,10 @@ export default function RewardsPage() {
           <div className="min-w-0 flex-1">
             <h2 className="page-title text-2xl leading-tight tracking-tight text-text [overflow-wrap:anywhere] sm:text-3xl">{profileName || (profileLoading ? "Loading profile…" : "Your profile")}</h2>
             {equippedTitleId && <div className="mt-1.5 flex origin-left max-[359px]:scale-80"><TitleBadge titleId={equippedTitleId} large /></div>}
-            <div className="mt-4" role="progressbar" aria-label="Level progress" aria-valuemin={0} aria-valuemax={MAX_LEVEL} aria-valuenow={level} aria-valuetext={levelSummary}>
+            <div className="mt-4" role="progressbar" aria-label="Level progress" aria-valuemin={0} aria-valuemax={MAX_LEVEL} aria-valuenow={level} aria-valuetext={`Level ${level} of ${MAX_LEVEL} · ${levelInfo.lifetimeXp.toLocaleString("en-US")} lifetime XP · ${nextLevelSummary}`}>
               <LevelSteps level={level} percent={levelInfo.progressPercent} />
             </div>
-            <p className="mt-2 text-xs leading-5 tabular-nums text-muted">{levelSummary}</p>
+            <p className="mt-2 text-xs leading-5 tabular-nums text-muted">Level {level} of {MAX_LEVEL} · <CountUp value={levelInfo.lifetimeXp} /> lifetime XP · {nextLevelSummary}</p>
           </div>
         </section>
 

@@ -11,6 +11,7 @@ import { applyEquippedRewardTheme, getEquippedProfileFrame, getProfileFrameAvata
 import CashFlowPet from "./CashFlowPet";
 import CashFlowMark from "./CashFlowMark";
 import CashFlowName from "./CashFlowName";
+import { IconSwap } from "./Motion";
 import {
   addDailyReminder,
   addSocialNotification,
@@ -340,9 +341,7 @@ export default function PageLayout({ title, summary, actions, children }: { titl
               onClick={() => setMobileMenuOpen((open) => !open)}
               className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border bg-background text-muted transition hover:border-accent/50 hover:text-accent lg:hidden"
             >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="size-5">
-                {mobileMenuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-              </svg>
+              <IconSwap swapped={mobileMenuOpen} from={<MenuIcon path="M4 7h16M4 12h16M4 17h16" />} to={<MenuIcon path="m6 6 12 12M18 6 6 18" />} />
             </button>
           </div>
           <div id="mobile-navigation" className={`${mobileMenuOpen ? "block" : "hidden"} mt-2 border-t border-border/70 pt-2 lg:mt-5 lg:block lg:border-0 lg:pt-0`}>
@@ -435,9 +434,10 @@ export default function PageLayout({ title, summary, actions, children }: { titl
                   </section>
                 </>}
               </div>
-              <button type="button" onClick={toggleMode} aria-label={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} title={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} className="flex h-10 cursor-pointer items-center gap-1 rounded-xl border border-border bg-background p-1 text-muted transition hover:text-text">
-                <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "light" ? "accent-mark bg-accent/15 text-accent" : ""}`}><NavIcon kind="sun" /></span>
-                <span className={`flex size-7 items-center justify-center rounded-lg ${mode === "dark" ? "accent-mark bg-accent/15 text-accent" : ""}`}><NavIcon kind="moon" /></span>
+              <button type="button" onClick={toggleMode} aria-label={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} title={`Switch to ${mode === "dark" ? "light" : "dark"} mode`} className="relative flex h-10 cursor-pointer items-center gap-1 rounded-xl border border-border bg-background p-1 text-muted transition hover:text-text">
+                <span aria-hidden="true" className={`accent-mark absolute left-1 size-7 rounded-lg bg-accent/15 transition-transform duration-200 ease-out ${mode === "dark" ? "translate-x-8" : ""}`} />
+                <span className={`flex size-7 items-center justify-center transition duration-200 ease-out ${mode === "light" ? "accent-mark text-accent" : "rotate-90"}`}><NavIcon kind="sun" /></span>
+                <span className={`flex size-7 items-center justify-center transition duration-200 ease-out ${mode === "dark" ? "accent-mark text-accent" : ""}`}><NavIcon kind="moon" /></span>
               </button>
               <Link to="/profile" aria-label="Open profile" title="Open profile" className="group relative inline-flex size-10 shrink-0 items-center justify-center rounded-full">
                 <span className={`avatar-shell relative inline-flex size-10 items-center justify-center transition duration-200 group-hover:scale-[1.04] ${avatarFrame === LEGEND_FRAME_ID ? "legend-avatar-shell" : avatarFrame === ORBIT_FRAME_ID ? "orbit-avatar-shell" : ""}`}>
@@ -486,6 +486,10 @@ export default function PageLayout({ title, summary, actions, children }: { titl
       {petEnabled && <CashFlowPet />}
     </main>
   );
+}
+
+function MenuIcon({ path }: { path: string }) {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="size-5"><path d={path} /></svg>;
 }
 
 function SidebarLink({ to, kind, label, onNavigate }: { to: string; kind: "dashboard" | "transactions" | "goals" | "rewards" | "friends" | "profile" | "settings"; label: string; onNavigate?: () => void }) {

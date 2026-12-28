@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { toast } from "sonner";
 
 import CommunityAvatar from "../components/CommunityAvatar";
+import { ExpandingList } from "../components/Motion";
 import PageLayout from "../components/PageLayout";
 import PageState from "../components/PageState";
 import DatePicker from "../components/DatePicker";
@@ -526,9 +527,9 @@ export default function GoalsPage() {
             <h2 className="mb-4 text-xl font-bold text-text">Savings activity</h2>
             {savingsActivity.length > 0 ? <>
               <div className="overflow-hidden rounded-[22px] border border-border/70 bg-surface">
-                <ul className="divide-y divide-border/60">
-                  {(activityOpen ? savingsActivity : savingsActivity.slice(0, 3)).map((item) => <SavingsActivityRow key={item.id} item={item} goalTitle={item.goalTitle} />)}
-                </ul>
+                <ExpandingList open={activityOpen} className="divide-y divide-border/60">
+                  {savingsActivity.map((item) => <SavingsActivityRow key={item.id} item={item} goalTitle={item.goalTitle} />)}
+                </ExpandingList>
               </div>
               {savingsActivity.length > 3 && <ShowAllButton open={activityOpen} label="savings activity" onClick={() => setActivityOpen(!activityOpen)} />}
             </> : (
@@ -572,8 +573,8 @@ export default function GoalsPage() {
                     <ContributionBar label={`${plan.name} shared progress, ${Math.floor(plan.progress_percentage)}%`} total={Math.max(Number(plan.target_amount), Number(current))} people={contributors} />
                     {!complete && <p className={`text-xs tabular-nums ${overLimit ? "text-cashflow-expense" : "text-muted"}`}>{formatAmount(difference)} {isSavings ? "to go" : overLimit ? "over this month" : "left this month"}</p>}
 
-                    <ul className="mt-4">
-                      {(membersOpen ? contributors : contributors.slice(0, 3)).map((person) => {
+                    <ExpandingList open={membersOpen} className="mt-4">
+                      {contributors.map((person) => {
                         const added = Number(person.contributed_amount) > 0;
                         const former = person.role === "former";
                         const title = former ? null : getRewardTitleName(person.equipped_title_id);
@@ -596,22 +597,22 @@ export default function GoalsPage() {
                           </li>
                         );
                       })}
-                    </ul>
+                    </ExpandingList>
                     {contributors.length > 3 && <ShowAllButton open={membersOpen} label={`members of ${plan.name}`} onClick={() => setOpenMemberIds((ids) => toggleId(ids, plan.id))} />}
 
                     <h4 className="page-title mt-5 text-sm text-text">History</h4>
                     {plan.activities.length === 0 ? (
                       <p className="mt-2 text-xs text-muted">{isSavings ? "No contributions yet." : "No expenses recorded this month."}</p>
                     ) : <>
-                      <ul className="mt-1 divide-y divide-border/60">
-                        {(historyOpen ? plan.activities : plan.activities.slice(0, 3)).map((activity) => (
+                      <ExpandingList open={historyOpen} className="mt-1 divide-y divide-border/60">
+                        {plan.activities.map((activity) => (
                           <li key={`${activity.activity_type}-${activity.user_id}-${activity.id}`} className="flex items-baseline gap-4 py-2.5 text-xs">
                             <span className="w-12 shrink-0 tabular-nums text-muted">{formatShortDate(activity.created_at.slice(0, 10))}</span>
                             <span className="min-w-0 flex-1 truncate text-muted"><span className={`font-semibold ${plan.former_members?.some((person) => person.user_id === activity.user_id) ? "text-(--former-gray)" : "text-text"}`}>{activity.user_id === myUserId ? "You" : activity.name}</span>{activity.description && ` · ${activity.description}`}</span>
                             <span className={`shrink-0 font-semibold tabular-nums ${isSavings ? "text-cashflow-income" : "text-cashflow-expense"}`}>{isSavings ? "+" : "−"}{formatAmount(activity.amount)}</span>
                           </li>
                         ))}
-                      </ul>
+                      </ExpandingList>
                       {plan.activities.length > 3 && <ShowAllButton open={historyOpen} label={`history for ${plan.name}`} onClick={() => setOpenHistoryIds((ids) => toggleId(ids, plan.id))} />}
                     </>}
 
