@@ -214,3 +214,14 @@ export function previewTransactionsCsv(source: string): CsvPreview {
 
   return { rows };
 }
+
+function getTransactionKey({ type, amount, category, description, transaction_date }: CsvTransaction) {
+  // Our CSV export adds an apostrophe so spreadsheets do not run the text as a formula.
+  const text = (value: string | null) => (value ?? "").trim().replace(/^'(?=\s*[=+\-@])/, "").toLowerCase();
+  return JSON.stringify([type, Number(amount).toFixed(2), text(category), text(description), transaction_date]);
+}
+
+export function findDuplicateLines(rows: CsvPreviewRow[], existing: CsvTransaction[]) {
+  const existingKeys = new Set(existing.map(getTransactionKey));
+  return new Set(rows.filter((row) => row.transaction && existingKeys.has(getTransactionKey(row.transaction))).map((row) => row.line));
+}

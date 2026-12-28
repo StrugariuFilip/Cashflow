@@ -1,3 +1,5 @@
+import os
+
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jwt import InvalidTokenError, decode
@@ -16,6 +18,11 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def require_dev_tools() -> None:
+    if os.getenv("ALLOW_DEV_TOOLS", "false").strip().lower() != "true":
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
 def get_current_user(

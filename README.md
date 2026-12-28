@@ -41,7 +41,7 @@
 
 **Dashboard**
 - Income, expenses, balance, recent activity, monthly comparison, and spending by category.
-- Yearly, monthly, weekly, and daily views.
+- Yearly, monthly, and weekly views, with details for a selected day of the week.
 
 **Savings plan**
 - Create savings goals with a target amount and optional date, record contributions, and track progress.
@@ -208,6 +208,7 @@ Copy `backend/.env.example` to `backend/.env` and replace the sample database an
 | `DATABASE_URL` | PostgreSQL SQLAlchemy connection string |
 | `JWT_SECRET` | Secret used to sign access tokens |
 | `FRONTEND_URL` | Frontend base URL used in password-reset links |
+| `ALLOW_DEV_TOOLS` | `true` enables the reward test endpoints for local demos; defaults to `false`, and must stay off in production |
 | `PASSWORD_RESET_DELIVERY` | `console` for local development or `smtp` for email delivery |
 | `SMTP_HOST`, `SMTP_PORT` | SMTP server address and port |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional SMTP login credentials, if required by the provider |
@@ -229,6 +230,8 @@ Dashboard, transaction, and profile routes require `Authorization: Bearer <token
 | GET | `/api/v1/users/me` | ✔ | Gets the authenticated user's profile |
 | GET | `/api/v1/users/leaderboard` | ✔ | Lists display names and verified reward XP only |
 | POST | `/api/v1/users/me/reward-claims` | ✔ | Claims a fixed XP reward after validating the related action |
+| POST | `/api/v1/users/me/reward-claims/test-xp` | ✔ | Adds 100 test XP; 404 unless `ALLOW_DEV_TOOLS=true` |
+| DELETE | `/api/v1/users/me/reward-claims` | ✔ | Deletes the user's XP claims; 404 unless `ALLOW_DEV_TOOLS=true` |
 | PATCH | `/api/v1/users/me` | ✔ | Updates the user's first and last name |
 | PUT | `/api/v1/users/me/avatar` | ✔ | Uploads a JPG, PNG, or WebP profile photo (up to 2 MB) |
 | DELETE | `/api/v1/users/me/avatar` | ✔ | Removes the profile photo |

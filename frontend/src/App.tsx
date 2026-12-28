@@ -13,7 +13,6 @@ import GoalsPage from "./pages/GoalsPage";
 import RewardsPage from "./pages/RewardsPage";
 import FriendsPage from "./pages/FriendsPage";
 import SessionExpirationWatcher from "./components/SessionExpirationWatcher";
-import { applyMode, applyTheme, getSavedMode, getSavedTheme } from "./lib/preferences";
 import { applyEquippedRewardTheme, REWARDS_UPDATED_EVENT } from "./lib/rewards";
 
 function Protected({ children }: { children: ReactNode }) {
@@ -24,8 +23,6 @@ export default function App() {
   const token = getToken();
 
   useEffect(() => {
-    applyTheme(getSavedTheme());
-    applyMode(getSavedMode());
     applyEquippedRewardTheme();
     window.addEventListener(REWARDS_UPDATED_EVENT, applyEquippedRewardTheme);
     window.addEventListener("cashflow:session-changed", applyEquippedRewardTheme);

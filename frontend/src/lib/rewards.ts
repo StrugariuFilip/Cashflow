@@ -3,12 +3,14 @@ import { API_URL } from "./api";
 
 export const REWARDS_UPDATED_EVENT = "cashflow:rewards-updated";
 export const GOLD_BLACK_THEME_ID = "gold-black";
+export const GOLD_BLACK_THEME_COST = 500;
 export const GOLD_BLACK_ACCENT = "#E4798F";
 export const ORBIT_FRAME_ID = "orbit-frame";
 export const DAILY_TRANSACTION_QUEST_POINTS = 25;
 export const FIRST_GOAL_POINTS = 50;
 export const FIRST_BUDGET_POINTS = 50;
 export const COMPLETED_GOAL_POINTS = 100;
+export const XP_PER_POINT = 10;
 export const MAX_LEVEL = 10;
 export const XP_PER_LEVEL = 1000;
 export const LEVEL_TEN_TITLE_ID = "cashflow-legend";
@@ -69,6 +71,8 @@ export function getProfileFrameAvatarClass(frameId?: string | null) {
 const STORAGE_PREFIX = "cashflow_rewards_preview_v1";
 const LEGACY_STORAGE_KEY = STORAGE_PREFIX;
 let lastCosmeticSyncKey = "";
+let loadedCosmeticsKey = "";
+let loadingCosmeticsKey = "";
 
 type StoredRewards = {
   points?: number;
@@ -97,7 +101,7 @@ function accountStorageKey() {
 export function getRewardStorageKey() {
   const key = accountStorageKey();
   try {
-    // Migrate the original single-browser preview once, so existing demo points remain visible.
+    // Moves points from the old shared key to the account once.
     if (key !== LEGACY_STORAGE_KEY && !localStorage.getItem(key)) {
       const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
       if (legacy) {
@@ -106,7 +110,7 @@ export function getRewardStorageKey() {
       }
     }
   } catch {
-    // Storage can be unavailable in private browsing; callers still keep in-memory progress.
+    // Ignored: storage can be blocked in private browsing.
   }
   return key;
 }
@@ -127,11 +131,11 @@ function writeStoredRewards(progress: StoredRewards) {
     syncRewardCosmetics();
     window.dispatchEvent(new Event(REWARDS_UPDATED_EVENT));
   } catch {
-    // Keep the feature usable in memory if browser storage is unavailable.
+    // Ignored: rewards still work in memory when storage is blocked.
   }
 }
 
-/** Keeps the demo point balance locally and syncs verified XP claims to the account leaderboard. */
+/** Points stay in the browser; only XP claims checked by the server count on the leaderboard. */
 export function claimRewardOnServer(actionId: string) {
   const token = getToken();
   if (!token) return;
@@ -142,7 +146,7 @@ export function claimRewardOnServer(actionId: string) {
   }).catch(() => undefined);
 }
 
-export function awardRewardOnce(actionId: string, points: number, xp = points) {
+export function awardRewardOnce(actionId: string, points: number) {
   const current = readStoredRewards();
   const claimed = Array.isArray(current.claimedActions) ? current.claimedActions : [];
   if (claimed.includes(actionId)) {
@@ -152,12 +156,16 @@ export function awardRewardOnce(actionId: string, points: number, xp = points) {
 
   writeStoredRewards({
     ...current,
-    points: (typeof current.points === "number" ? current.points : 680) + points,
-    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 0) + xp,
+    points: (typeof current.points === "number" ? current.points : 0) + points,
+    lifetimeXp: (typeof current.lifetimeXp === "number" ? current.lifetimeXp : 0) + points * XP_PER_POINT,
     claimedActions: [...claimed, actionId],
   });
   claimRewardOnServer(actionId);
   return true;
+}
+
+export function formatReward(points: number) {
+  return `+${points} coins and +${(points * XP_PER_POINT).toLocaleString("en-US")} XP`;
 }
 
 export function saveRewardProgress(progress: object) {
@@ -200,15 +208,51 @@ export function getRewardCosmetics() {
   };
 }
 
+async function loadServerCosmetics(token: string, accountKey: string) {
+  if (loadingCosmeticsKey === accountKey) return;
+  loadingCosmeticsKey = accountKey;
+  try {
+    const response = await fetch(`${API_URL}/api/v1/users/me`, { headers: { Authorization: `Bearer ${token}` } });
+    if (!response.ok) return;
+    const profile = await response.json() as { equipped_title_id: string | null; equipped_profile_frame_id: string | null };
+    if (accountStorageKey() !== accountKey) return;
+    const local = getRewardCosmetics();
+    const titleId = local.equippedTitleId ? null : profile.equipped_title_id;
+    const frameId = local.equippedProfileFrameId ? null : profile.equipped_profile_frame_id;
+    if (titleId || frameId) {
+      const owned = [titleId, frameId].filter((id): id is string => Boolean(id));
+      localStorage.setItem(getRewardStorageKey(), JSON.stringify({
+        ...readStoredRewards(),
+        unlockedRewards: [...new Set([...local.unlockedRewardIds, ...owned])],
+        equippedTitleId: local.equippedTitleId ?? titleId,
+        equippedProfileFrameId: local.equippedProfileFrameId ?? frameId,
+      }));
+      window.dispatchEvent(new Event(REWARDS_UPDATED_EVENT));
+    }
+    loadedCosmeticsKey = accountKey;
+    syncRewardCosmetics();
+  } catch {
+    // Ignored: nothing is synced until this loads; the next sync tries again.
+  } finally {
+    if (loadingCosmeticsKey === accountKey) loadingCosmeticsKey = "";
+  }
+}
+
 export function syncRewardCosmetics() {
   const token = getToken();
   if (!token) return;
+  const accountKey = accountStorageKey();
+  // Load first: syncing an empty browser would erase the title and frame on the server.
+  if (loadedCosmeticsKey !== accountKey) {
+    void loadServerCosmetics(token, accountKey);
+    return;
+  }
   const cosmetics = getRewardCosmetics();
   const body = {
     equipped_title_id: cosmetics.equippedTitleId,
     equipped_profile_frame_id: cosmetics.equippedProfileFrameId,
   };
-  const syncKey = `${accountStorageKey()}:${JSON.stringify(body)}`;
+  const syncKey = `${accountKey}:${JSON.stringify(body)}`;
   if (syncKey === lastCosmeticSyncKey) return;
   lastCosmeticSyncKey = syncKey;
   void fetch(`${API_URL}/api/v1/users/me/cosmetics`, {
@@ -271,9 +315,6 @@ export function applyEquippedRewardTheme() {
   delete document.documentElement.dataset.rewardTheme;
 
   if (!getToken()) return;
-
-  // Reward palettes are dark-only. In light mode the standard light palette stays in control.
-  if (document.documentElement.dataset.mode === "light") return;
 
   const { unlockedRewardIds, equippedThemeId } = getRewardCosmetics();
   if (!equippedThemeId || !unlockedRewardIds.includes(equippedThemeId)) return;

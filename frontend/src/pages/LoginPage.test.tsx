@@ -39,6 +39,47 @@ describe("LoginPage", () => {
     sessionStorage.clear();
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+  });
+
+  it("shows decorative goal cards next to the form without calling the server", () => {
+    renderLoginPage();
+
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeInTheDocument();
+    const cards = screen.getByText("Summer trip").closest('[aria-hidden="true"]');
+    for (const text of ["Emergency fund2,100saved of 3,000", "New laptop1,850saved of 4,000", "Summer trip1,240saved of 2,000"]) {
+      expect(cards).toHaveTextContent(text);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the password rule only on registration", async () => {
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    expect(screen.getByLabelText("Password", { selector: "input" })).not.toHaveAccessibleDescription();
+
+    await user.click(screen.getByRole("button", { name: "Create an account" }));
+
+    expect(screen.getByRole("heading", { level: 1, name: "Create your account" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Password", { selector: "input" })).toHaveAccessibleDescription(
+      "Choose a password with at least 8 characters.",
+    );
+  });
+
+  it("requests a reset link and returns to log in", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: "Check your inbox." }));
+    renderLoginPage();
+
+    await user.click(screen.getByRole("button", { name: "Forgot password?" }));
+    expect(screen.queryByLabelText("Password", { selector: "input" })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Email address"), "sam@example.com");
+    await user.click(screen.getByRole("button", { name: "Request reset link" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Check your inbox.");
+    await user.click(screen.getByRole("button", { name: "Back to log in" }));
+    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeInTheDocument();
   });
 
   it("shows registration validation errors without sending a request", async () => {
@@ -77,6 +118,26 @@ describe("LoginPage", () => {
         body: JSON.stringify({ email: "sam@example.com", password: "password123" }),
       }),
     );
+  });
+
+  it("saves the token only after the cards have left, with the button disabled", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ access_token: "test-access-token" }));
+    renderLoginPage();
+
+    await user.type(screen.getByLabelText("Email address"), "sam@example.com");
+    await user.type(screen.getByLabelText("Password", { selector: "input" }), "password123");
+    expect(document.querySelector(".is-leaving")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    await waitFor(() => expect(document.querySelector(".is-leaving")).not.toBeNull());
+    expect(getToken()).toBe("");
+    expect(screen.getByRole("button", { name: "Processing..." })).toBeDisabled();
+
+    expect(await screen.findByRole("heading", { name: "Dashboard page" })).toBeInTheDocument();
+    expect(getToken()).toBe("test-access-token");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("creates an account and automatically logs the user in", async () => {
@@ -118,6 +179,7 @@ describe("LoginPage", () => {
 
   it("shows a useful message when credentials are rejected", async () => {
     const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
     fetchMock.mockResolvedValueOnce(jsonResponse({ detail: "Unauthorized" }, 401));
     renderLoginPage();
 
@@ -130,5 +192,7 @@ describe("LoginPage", () => {
       expect(toast.error).toHaveBeenCalledWith("The email or password is incorrect.");
     });
     expect(getToken()).toBe("");
+    expect(document.querySelector(".is-leaving")).toBeNull();
+    expect(screen.getByRole("button", { name: "Log in" })).toBeEnabled();
   });
 });

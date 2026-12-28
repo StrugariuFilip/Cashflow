@@ -9,27 +9,13 @@ export default function CashFlowMark({
 }: CashFlowMarkProps) {
   return (
     <span
-      className={`cashflow-mark inline-flex shrink-0 items-center justify-center rounded-[30%] ${className}`}
+      className={`cashflow-mark inline-flex shrink-0 items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 48 48" fill="none" className="size-[76%]">
-        <path
-          className="cashflow-mark-ring"
-          d="M35.1 15.8A15.2 15.2 0 1 0 35.6 30.8"
-          stroke="var(--color-primary)"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-        />
-        <path
-          className="cashflow-mark-chart"
-          d="M12.3 28.4 19.7 21l5.2 4.1 10.4-11.6m-6.6 0h6.8v6.8"
-          stroke="var(--color-accent)"
-          strokeWidth="3.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle className="cashflow-mark-node" cx="35.3" cy="13.5" r="2.2" fill="var(--color-text)" />
+      <svg viewBox="0 0 48 48" fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" className="size-full">
+        <path className="cashflow-mark-ring" pathLength="1" d="M25.5 7.1A17 17 0 1 0 40.7 27" />
+        <path className="cashflow-mark-chart" pathLength="1" d="M15 31l7-7 5 4 13-17M32 10h9v9" />
       </svg>
     </span>
   );

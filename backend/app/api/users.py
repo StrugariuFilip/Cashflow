@@ -1,5 +1,6 @@
 import base64
 from datetime import date
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
@@ -7,7 +8,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.core.dependencies import get_current_user, get_db
+from app.core.dependencies import get_current_user, get_db, require_dev_tools
 from app.models.user import User
 from app.models.category_budget import CategoryBudget
 from app.models.reward_claim import RewardClaim
@@ -17,6 +18,8 @@ from app.models.transaction import Transaction
 from app.schemas.user import UserProfileUpdate, UserResponse
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+XP_PER_POINT = 10
 
 
 class LeaderboardEntry(BaseModel):
@@ -108,26 +111,26 @@ def claim_reward(
         today = date.today()
         if action_id != f"daily-transaction:{today.isoformat()}" or not db.query(Transaction.id).filter_by(user_id=current_user.id, transaction_date=today).first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Log a transaction today before claiming this reward.")
-        xp = 25
+        points = 25
     elif action_id.startswith("check-in:"):
         today = date.today()
         if action_id != f"check-in:{today.isoformat()}":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A check-in can only be claimed for today.")
-        xp = 25
+        points = 25
     elif action_id.startswith("weekly-challenge:"):
         today = date.today()
         week_start = date.fromordinal(today.toordinal() - today.weekday())
         if action_id != f"weekly-challenge:{week_start.isoformat()}":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="The weekly reward is available for the current week only.")
-        xp = 80
+        points = 80
     elif action_id == "first-goal-created":
         if not db.query(SavingsGoal.id).filter_by(user_id=current_user.id).first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Create a savings goal before claiming this reward.")
-        xp = 50
+        points = 50
     elif action_id == "first-budget-created":
         if not db.query(CategoryBudget.id).filter_by(user_id=current_user.id).first():
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Set a monthly limit before claiming this reward.")
-        xp = 50
+        points = 50
     elif action_id == "first-friend-accepted":
         friendship = db.query(Friendship.id).filter(
             Friendship.status == "accepted",
@@ -135,7 +138,7 @@ def claim_reward(
         ).first()
         if friendship is None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Accept a friend request before claiming this reward.")
-        xp = 40
+        points = 40
     elif action_id == "first-group-task":
         contribution = db.query(SocialGroupActivity.id).join(
             SocialGroup, SocialGroup.id == SocialGroupActivity.group_id,
@@ -146,7 +149,7 @@ def claim_reward(
         ).first()
         if contribution is None:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Add savings to a shared goal before claiming this reward.")
-        xp = 50
+        points = 50
     elif action_id.startswith("goal-completed:"):
         try:
             goal_id = int(action_id.split(":", 1)[1])
@@ -155,10 +158,11 @@ def claim_reward(
         goal = db.query(SavingsGoal).filter_by(id=goal_id, user_id=current_user.id).first()
         if goal is None or goal.current_amount < goal.target_amount:
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Complete your savings goal before claiming this reward.")
-        xp = 100
+        points = 100
     else:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Unknown reward action.")
 
+    xp = points * XP_PER_POINT
     db.add(RewardClaim(user_id=current_user.id, action_id=action_id, xp=xp))
     try:
         db.commit()
@@ -171,6 +175,29 @@ def claim_reward(
 
     total = db.query(func.coalesce(func.sum(RewardClaim.xp), 0)).filter_by(user_id=current_user.id).scalar() or 0
     return RewardClaimResponse(xp_awarded=xp, total_xp=int(total))
+
+
+@router.post("/me/reward-claims/test-xp", response_model=RewardClaimResponse, dependencies=[Depends(require_dev_tools)])
+def add_test_xp(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    db.add(RewardClaim(user_id=current_user.id, action_id=f"test-xp:{uuid4()}", xp=100))
+    try:
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not add test XP.") from exc
+    total = db.query(func.coalesce(func.sum(RewardClaim.xp), 0)).filter_by(user_id=current_user.id).scalar() or 0
+    return RewardClaimResponse(xp_awarded=100, total_xp=int(total))
+
+
+@router.delete("/me/reward-claims", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_dev_tools)])
+def reset_reward_claims(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        db.query(RewardClaim).filter_by(user_id=current_user.id).delete()
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Could not reset your rewards.") from exc
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.get("/me/quest-status", response_model=RewardQuestStatusResponse)

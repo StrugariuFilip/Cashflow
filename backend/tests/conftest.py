@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
-# Set these before importing the application modules that read configuration.
+# Must be set before importing the app, which reads them at import.
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ.setdefault("JWT_SECRET", "test-secret-that-is-long-enough-for-tests")
 os.environ.setdefault("FRONTEND_URL", "http://testserver")
